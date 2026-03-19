@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration scan="true" scanPeriod="60 seconds" debug="false">
+
+    <!-- ========== dev 环境：只写入文件，不输出到控制台 ========== -->
+    <springProfile name="dev">
+        <!-- 日志路径配置（与 prod 相同） -->
+        <property name="logback.logErrorDir" value="/root/lottery-system/logs/error"/>
+        <property name="logback.logInfoDir" value="/root/lottery-system/logs/info"/>
+        <property name="logback.appName" value="lotterySystem"/>
+        <contextName>${logback.appName}</contextName>
+
+        <!-- ERROR 级别日志 -->
+        <appender name="devFileErrorLog" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <File>${logback.logErrorDir}/error.log</File>
+            <filter class="ch.qos.logback.classic.filter.LevelFilter">
+                <level>ERROR</level>
+                <onMatch>ACCEPT</onMatch>
+                <onMismatch>DENY</onMismatch>
+            </filter>
+            <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+                <FileNamePattern>${logback.logErrorDir}/error.%d{yyyy-MM-dd}.log</FileNamePattern>
+                <maxHistory>14</maxHistory>
+            </rollingPolicy>
+            <encoder>
+                <charset>UTF-8</charset>
+                <pattern>%d [%thread] %-5level %logger{36} %line - %msg%n%ex</pattern>
+            </encoder>
+        </appender>
+
+        <!-- INFO 级别日志 -->
+        <appender name="devFileInfoLog" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <File>${logback.logInfoDir}/info.log</File>
+            <filter class="com.example.lotterysystem.common.filter.InfoLevelFilter"/>
+            <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+                <FileNamePattern>${logback.logInfoDir}/info.%d{yyyy-MM-dd}.log</FileNamePattern>
+                <maxHistory>14</maxHistory>
+            </rollingPolicy>
+            <encoder>
+                <charset>UTF-8</charset>
+                <pattern>%d [%thread] %-5level %logger{36} %line - %msg%n%ex</pattern>
+            </encoder>
+        </appender>
+
+        <!-- 关键：只引用文件 appender，没有 console，所以 Xshell 不会显示 INFO 日志 -->
+        <root level="info">
+            <appender-ref ref="devFileErrorLog" />
+            <appender-ref ref="devFileInfoLog"/>
+        </root>
+    </springProfile>
+
+    <!-- ========== prod/test 环境：保持原有文件输出配置 ========== -->
+    <springProfile name="prod,test">
+        <property name="logback.logErrorDir" value="/root/lottery-system/logs/error"/>
+        <property name="logback.logInfoDir" value="/root/lottery-system/logs/info"/>
+        <property name="logback.appName" value="lotterySystem"/>
+        <contextName>${logback.appName}</contextName>
+
+        <!-- ERROR 级别日志 -->
+        <appender name="fileErrorLog" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <File>${logback.logErrorDir}/error.log</File>
+            <filter class="ch.qos.logback.classic.filter.LevelFilter">
+                <level>ERROR</level>
+                <onMatch>ACCEPT</onMatch>
+                <onMismatch>DENY</onMismatch>
+            </filter>
+            <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+                <FileNamePattern>${logback.logErrorDir}/error.%d{yyyy-MM-dd}.log</FileNamePattern>
+                <maxHistory>14</maxHistory>
+            </rollingPolicy>
+            <encoder>
+                <charset>UTF-8</charset>
+                <pattern>%d [%thread] %-5level %logger{36} %line - %msg%n%ex</pattern>
+            </encoder>
+        </appender>
+
+        <!-- INFO 级别日志 -->
+        <appender name="fileInfoLog" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <File>${logback.logInfoDir}/info.log</File>
+            <filter class="com.example.lotterysystem.common.filter.InfoLevelFilter"/>
+            <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+                <FileNamePattern>${logback.logInfoDir}/info.%d{yyyy-MM-dd}.log</FileNamePattern>
+                <maxHistory>14</maxHistory>
+            </rollingPolicy>
+            <encoder>
+                <charset>UTF-8</charset>
+                <pattern>%d [%thread] %-5level %logger{36} %line - %msg%n%ex</pattern>
+            </encoder>
+        </appender>
+
+        <root level="info">
+            <appender-ref ref="fileErrorLog" />
+            <appender-ref ref="fileInfoLog"/>
+        </root>
+    </springProfile>
+</configuration>

@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>抽奖页面</title>
+    <style type="text/css">
+        * {
+            margin: 0;
+            padding: 0;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+        }
+        body {
+            text-align: center;
+            background: url("./pic/bg.png") no-repeat;
+            overflow: hidden;
+            background-size: 100% 100%;
+            font-weight: bold;
+            color: #D40000;
+        }
+        #container {
+            min-width: 1000px;
+            min-height: 700px;
+        }
+        #title {
+            font-size: 100px;
+            margin-top: 80px;
+        }
+        #disc {
+            font-size: 40px;
+            margin: 10px 0;
+        }
+        #image {
+            margin-top: 20px;
+            max-height: 280px;
+            border: 1px solid #E23540FF;
+            border-radius: 20px;
+        }
+        #list {
+            margin: 0 auto;
+            max-width: 800px;
+        }
+        #list span {
+            display: inline-block;
+            width: 160px;
+            font-size: 36px;
+            margin-top: 8px;
+        }
+        .records-item {
+            text-align: center;
+            cursor: pointer;
+            padding: 20px;
+            transition: background-color 0.3s;
+            font-size: 20px;
+        }
+        .opt-box{
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 30px;
+        }
+        .opt-box .btn{
+            width: 120px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #D40000;
+            margin-inline: 18px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: normal;
+            font-size: 15px;
+        }
+        .opt-box .btn:hover{
+            background-color: #D40000;
+            color: #fff;
+        }
+    </style>
+</head>
+
+<body>
+<div id="container">
+    <div id="title"></div>
+    <div id="disc"></div>
+    <img id="image" />
+    <div id="list"></div>
+    <div class="opt-box">
+        <span class="btn pre-btn" onclick="previousStep()">查看上一奖项</span>
+        <span class="btn next-btn" onclick="nextStep()">开始抽奖</span>
+    </div>
+</div>
+<script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+<script>
+
+    var params = new URLSearchParams(window.location.search);
+    var activityId = params.get('activityId');
+    var valid = params.get('valid');
+    var userToken = localStorage.getItem("user_token");
+
+    var disc = document.getElementById('disc')
+    var image = document.getElementById('image')
+    var list = document.getElementById('list')
+
+    // 奖品列表
+    var steps = null
+    // 抽到第几个了
+    var step = 0
+    // 人员列表
+    var names = null
+    // 正在做什么
+    var state = ''
+
+    // 等待DOM加载完成
+    document.addEventListener('DOMContentLoaded', function() {
+        var titleDiv = document.getElementById('title');
+        var activityName = params.get('activityName');
+        titleDiv.textContent = activityName;
+    });
+
+    function formatDate(dateString) {
+        var date = new Date(dateString);
+        var hour = ('0' + date.getHours()).slice(-2);
+        var minute = ('0' + date.getMinutes()).slice(-2);
+        var second = ('0' + date.getSeconds()).slice(-2);
+        return hour + ':' + minute + ':' + second;
+    }
+
+    function showPic(data) {
+        disc.innerHTML = data.prizeTierName + ' ' + data.name + ' ' + data.prizeAmount + '份'
+        image.src = data.imageUrl ? data.imageUrl : '/pic/defaultPrizeImg.png'
+        image.style.display = 'inline'
+        list.style.display = 'none'
+        while (list.hasChildNodes()) {
+            list.removeChild(list.firstChild)
+        }
+    }
+
+    function showRecords() {
+        disc.innerHTML = "中奖名单"
+        image.style.display = 'none'
+        list.style.display = 'block'
+        while (list.hasChildNodes()) {
+            list.removeChild(list.firstChild)
+        }
+        $.ajax({
+            url: '/winning-records/show',
+            type: 'POST',
+            dataType: 'json',
+            contentType: 'application/json',
+            data: JSON.stringify({activityId: activityId}),
+            headers: {
+                'user_token': userToken
+            },
+            success: function(result) {
+                if (result.code != 200) {
+                    alert("查询中奖记录失败！" + result.msg);
+                } else {
+                    var records = result.data
+                    list.className = "records-item"
+                    for (var i = 0; i < records.length; ++i) {
+                        var item = document.createElement('div')
+                        item.textContent = formatDate(records[i].winningTime) + ' '
+                        + records[i].winnerName + ' '
+                        + records[i].prizeName + ' '
+                        + records[i].prizeTier + ' '
+                        list.appendChild(item)
+                    }
+
+                    var optBox = document.querySelector('.opt-box');
+                    var existingBtn = optBox.querySelector('.btn.copy-btn');
+                    if (!existingBtn) {
+                        var newBtn = document.createElement('span');
+                        newBtn.className = 'btn copy-btn';
+                        newBtn.onclick = function() {
+                            var currentUrl = new URL(window.location);
+                            var searchParams = currentUrl.searchParams;
+                            searchParams.delete('valid');
+                            searchParams.append('valid', false);
+                            searchParams.delete('hideButton');
+                            searchParams.append('hideButton', true);
+                            currentUrl.search = searchParams.toString();
+                            var url = currentUrl;
+                            copyToClipboard(url);
+                        };
+                        newBtn.textContent = '分享结果';
+                        optBox.appendChild(newBtn);
+                    }
+
+                    var hideButton = params.get('hideButton');
+                    if ((hideButton == null && valid === 'false')
+                        || hideButton === 'true') {
+                        var buttons = document.querySelectorAll('.btn.pre-btn, .btn.next-btn');
+                        buttons.forEach(function(button) {
+                            button.style.display = 'none';
+                        });
+                    }
+                }
+            }
+        });
+    }
+
+    function copyToClipboard(textToCopy) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(textToCopy)
+                .then(() => {alert("链接已复制到剪贴板");});
+        } else {
+            let textArea = document.createElement("textarea");
+            textArea.value = textToCopy;
+            textArea.style.position = "absolute";
+            textArea.style.opacity = 0;
+            textArea.style.left = "-999999px";
+            textArea.style.top = "-999999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            return new Promise((res, rej) => {
+                document.execCommand('copy') ? res() : rej();
+                textArea.remove();
+                alert("链接已复制到剪贴板");
+            });
+        }
+    }
+
+    function showBlink(data) {
+        disc.innerHTML = data.prizeTierName + ' ' + data.name + ' ' + data.prizeAmount + '份'
+        image.style.display = 'none'
+        list.style.display = 'block'
+        var spans = []
+        for (var i = 0; i < data.prizeAmount; ++i) {
+            var span = document.createElement('span')
+            list.appendChild(span)
+            spans.push(span)
+        }
+
+        function doBlink() {
+            if (state == 'showBlink') {
+                names.sort(function(a, b) {
+                    return 0.5 - Math.random()
+                })
+                for (var i = 0; i < data.prizeAmount; ++i) {
+                    if(names[i]){
+                        spans[i].innerHTML = names[i].userName;
+                    }
+                }
+                window.requestAnimationFrame(doBlink)
+            }
+        }
+      window.requestAnimationFrame(doBlink)
+    }
+
+    function showWinnerListWithPrize(data) {
+        $.ajax({
+            url: '/winning-records/show',
+            type: 'POST',
+            dataType: 'json',
+            contentType: 'application/json',
+            headers: {
+                'user_token': userToken
+            },
+            data: JSON.stringify({activityId: activityId, prizeId: data.prizeId}),
+            success: function(result) {
+                if (result.code != 200) {
+                    alert("查询中奖记录失败！" + result.msg);
+                } else {
+                    var luckRecords = result.data
+                    var luck = []
+                    var needRemoves = luckRecords.map(function(luckRecord) {
+                        return luckRecord.winnerId;
+                    });
+                    for (var i = 0; i < names.length; i++) {
+                        if (needRemoves.includes(names[i].userId)) {
+                            var tmp = names.splice(i, 1)
+                            luck = luck.concat(tmp)
+                            i--
+                        }
+                    }
+                    data.list = luck.map(x => x)
+                    for (var i = 0; i < data.list.length; ++i) {
+                        var span = document.createElement('span')
+                        span.innerHTML = data.list[i].userName
+                        list.appendChild(span)
+                    }
+                }
+            }
+        });
+    }
+
+    function showList(data) {
+        disc.innerHTML = data.prizeTierName + ' ' + data.name + ' ' + data.prizeAmount + '份'
+        image.style.display = 'none'
+        list.style.display = 'block'
+        while (list.hasChildNodes()) {
+            list.removeChild(list.firstChild)
+        }
+
+        data.list = data.list || []
+        if (data.list.length > 0) {
+            for (var i = 0; i < data.list.length; ++i) {
+                var span = document.createElement('span')
+                span.innerHTML = data.list[i].userName
+                list.appendChild(span)
+            }
+        } else {
+            showWinnerListWithPrize(data)
+        }
+    }
+
+    function changeNextButtonText(text) {
+        var nextButton = document.querySelector('.btn.next-btn');
+        nextButton.textContent = text;
+    }
+
+    function saveLuck() {
+        var data = steps[step]
+        var luckUserList = []
+        for (var i = 0; i < data.list.length; ++i) {
+            luckUserList.push({
+                userId: data.list[i].userId,
+                userName: data.list[i].userName
+            })
+        }
+
+        var drawPrizesData = {
+            activityId: activityId,
+            prizeId: data.prizeId,
+            winningTime: new Date(),
+            winnerList: luckUserList
+        };
+
+        $.ajax({
+            url: '/draw-prize',
+            type: 'POST',
+            dataType: 'json',
+            contentType: 'application/json',
+            headers: {
+                'user_token': userToken
+            },
+            data: JSON.stringify(drawPrizesData),
+            success: function(result) {
+                if (result.code != 200) {
+                    alert("抽奖失败！" + result.msg);
+                }
+            },
+            error:function(err){
+                console.log(err);
+                if(err!=null && err.status==401){
+                    alert("用户未登录, 即将跳转到登录页!");
+                    location.href ="/blogin.html";
+                }
+            }
+        });
+    }
+
+    function nextStep() {
+        // 奖品兜底保护保留
+        if (!steps || steps.length === 0) {
+            alert("⚠️ 抽奖失败：该活动尚未配置任何奖品！请先在后台添加奖品。");
+            return;
+        }
+
+        var data = steps[step]
+        console.log("steps[" + step + "]:" + JSON.stringify(data))
+
+        if (state == 'showPic') {
+            if (data.valid) {
+                // 【优化点】：只有真正准备摇奖的时候，才检查人数
+                if (!names || names.length === 0) {
+                    alert("⚠️ 提示：参与用户已全部中奖，或未导入新用户！");
+                    return;
+                }
+                if (names.length < data.prizeAmount) {
+                    alert("⚠️ 提示：剩余参与人数少于该奖品需要抽出的数量！");
+                    return;
+                }
+
+                state = 'showBlink'
+                showBlink(data)
+                changeNextButtonText('点我确定')
+            } else {
+                state = 'showList'
+                showList(data)
+                changeNextButtonText('已抽完，下一步')
+            }
+        } else if (state == 'showBlink') {
+            var luck = names.splice(0, data.prizeAmount)
+            data.list = luck.map(x => x)
+            saveLuck()
+            data.valid = false
+            state = 'showList'
+            showList(data)
+            changeNextButtonText('已抽完，下一步')
+        } else if (state == 'showList') {
+            if (step < (steps.length - 1)) {
+                ++step
+                state = ''
+                nextStep()
+                changeNextButtonText('开始抽奖')
+            } else {
+                if (step == (steps.length - 1)) {
+                    ++step
+                }
+                showRecords()
+                changeNextButtonText('已全部抽完')
+            }
+        } else {
+            state = 'showPic'
+            showPic(data)
+            changeNextButtonText('开始抽奖')
+        }
+    }
+
+    function previousStep() {
+        if (step > 0) {
+            --step
+        }
+        state = ''
+        nextStep()
+    }
+
+    function drawPage() {
+        if (valid == "true") {
+            var identity = localStorage.getItem("user_identity");
+            if (identity == "ADMIN") {
+                reloadConf(nextStep)
+            } else {
+                alert("抽奖未结束，由于您不是管理员，无权限参与抽奖。请耐心等待抽奖结束后查看中奖名单");
+            }
+        } else {
+            showRecords()
+        }
+    }
+
+    function reloadConf(func) {
+        $.ajax({
+            url: '/activity-detail/find',
+            type: 'GET',
+            data: { activityId: activityId },
+            dataType: 'json',
+            headers: {
+                'user_token': userToken
+            },
+            success: function(result) {
+                if (result.code != 200) {
+                    alert("获取活动详情失败！" + result.msg);
+                } else {
+                    names = result.data.users || [];
+                    steps = result.data.prizes || [];
+                    if (func) func();
+                }
+            },
+            error:function(err){
+                console.log(err);
+                if(err!=null && err.status==401){
+                    alert("用户未登录, 即将跳转到登录页!");
+                    location.href ="/blogin.html";
+                }
+            }
+        });
+    }
+
+    drawPage()
+</script>
+</body>
+</html>
