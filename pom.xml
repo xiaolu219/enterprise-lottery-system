@@ -15,7 +15,7 @@
 	<description>lottery-system project for Spring Boot</description>
 	<properties>
 		<java.version>17</java.version>
-		<maven.test.skip>true</maven.test.skip>
+		<maven.test.skip>false</maven.test.skip>
 	</properties>
 	<dependencies>
 		<!-- RabbitMQ -->
