@@ -5,11 +5,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -19,6 +21,19 @@ import java.util.concurrent.TimeUnit;
 public class RedisUtil {
 
     private static final Logger logger = LoggerFactory.getLogger(RedisUtil.class);
+
+    /**
+     * 仅当缓存值与期望值相同时才删除。
+     * 比较和删除在 Redis Lua 脚本中原子完成。
+     */
+    private static final DefaultRedisScript<Long>
+            COMPARE_AND_DELETE_SCRIPT =
+            new DefaultRedisScript<>(
+                    "if redis.call('get', KEYS[1]) == ARGV[1] " +
+                            "then return redis.call('del', KEYS[1]) " +
+                            "else return 0 end",
+                    Long.class
+            );
 
 
     /**
@@ -113,6 +128,40 @@ public class RedisUtil {
      * @param key
      * @return
      */
+    /**
+     * 原子校验缓存值并删除。
+     *
+     * @param key           Redis key
+     * @param expectedValue 期望值
+     * @return 值匹配且成功删除时返回 true
+     */
+    public boolean compareAndDelete(
+            String key,
+            String expectedValue) {
+
+        if (!StringUtils.hasText(key)
+                || !StringUtils.hasText(expectedValue)) {
+            return false;
+        }
+
+        try {
+            Long result = stringRedisTemplate.execute(
+                    COMPARE_AND_DELETE_SCRIPT,
+                    Collections.singletonList(key),
+                    expectedValue
+            );
+
+            return Long.valueOf(1L).equals(result);
+        } catch (Exception e) {
+            logger.error(
+                    "RedisUtil error, compareAndDelete({})",
+                    key,
+                    e
+            );
+            return false;
+        }
+    }
+
     public boolean hasKey(String key) {
         try {
             return StringUtils.hasText(key)

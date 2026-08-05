@@ -131,11 +131,18 @@ public class UserServiceImpl implements UserService {
             throw new ServiceException(ServiceErrorCodeConstants.IDENTITY_ERROR);
         }
 
-        // 校验验证码
-        String code = verificationCodeService.getVerificationCode(
-                loginParam.getLoginMobile());
-        if (!loginParam.getVerificationCode().equals(code)) {
-            throw new ServiceException(ServiceErrorCodeConstants.VERIFICATION_CODE_ERROR);
+        // 原子校验并消费验证码，避免同一验证码被重复使用
+        boolean verified =
+                verificationCodeService
+                        .verifyAndConsumeVerificationCode(
+                                loginParam.getLoginMobile(),
+                                loginParam.getVerificationCode()
+                        );
+
+        if (!verified) {
+            throw new ServiceException(
+                    ServiceErrorCodeConstants.VERIFICATION_CODE_ERROR
+            );
         }
 
         // 塞入返回值（JWT）
