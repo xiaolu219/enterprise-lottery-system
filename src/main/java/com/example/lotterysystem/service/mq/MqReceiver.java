@@ -110,27 +110,16 @@ public class MqReceiver {
      * @param param
      */
     private void rollback(DrawPrizeParam param) {
-
-        // 1、回滚状态：活动、奖品、人员
-        // 状态是否需要回滚
-        if (!statusNeedRollback(param)) {
-            // 不需要：return
-            return;
+        // 状态补偿和中奖记录补偿相互独立。
+        // 不能因为状态无需回滚，就跳过中奖记录清理。
+        if (statusNeedRollback(param)) {
+            rollbackStatus(param);
         }
-        // 需要回滚: 回滚
-        rollbackStatus(param);
 
-        // 2、回滚中奖者名单
-        // 是否需要回滚
-        if (!winnerNeedRollback(param)) {
-            // 不需要：return
-            return;
+        if (winnerNeedRollback(param)) {
+            rollbackWinner(param);
         }
-        // 需要: 回滚
-        rollbackWinner(param);
-
     }
-
     /**
      * 回滚中奖记录：删除奖品下的中奖者
      *
@@ -169,19 +158,27 @@ public class MqReceiver {
     }
 
     private boolean statusNeedRollback(DrawPrizeParam param) {
-        // 判断活动+奖品+人员表相关状态是否已经扭转（正常思路）
-        // 扭转状态时，保证了事务一致性，要么都扭转了，要么都没扭转（不包含活动）：
-        // 因此，只用判断人员/奖品是否扭转过，就能判断出状态是否全部扭转
-        // 不能判断活动是否已经扭转
-        // 结论：判断奖品状态是否扭转，就能判断出全部状态是否扭转
         ActivityPrizeDO activityPrizeDO =
-                activityPrizeMapper.selectByAPId(param.getActivityId(), param.getPrizeId());
-        // 已经扭转了，需要回滚
-        return activityPrizeDO.getStatus()
-                .equalsIgnoreCase(ActivityPrizeStatusEnum.COMPLETED.name());
+                activityPrizeMapper.selectByAPId(
+                        param.getActivityId(),
+                        param.getPrizeId()
+                );
 
+        if (activityPrizeDO == null) {
+            logger.warn(
+                    "判断状态补偿时未找到活动奖品关系，activityId={}, prizeId={}",
+                    param.getActivityId(),
+                    param.getPrizeId()
+            );
+            return false;
+        }
+
+        return ActivityPrizeStatusEnum.COMPLETED
+                .name()
+                .equalsIgnoreCase(
+                        activityPrizeDO.getStatus()
+                );
     }
-
     /**
      * 并发处理抽奖后续流程
      *
