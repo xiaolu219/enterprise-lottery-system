@@ -284,7 +284,7 @@ public class DrawPrizeServiceImpl implements DrawPrizeService {
                     str,
                     time);
         } catch (Exception e) {
-            logger.error("缓存中奖记录异常！key:{}, value:{}", WINNING_RECORDS_PREFIX + key, str);
+            logger.error("缓存中奖记录异常，key={}", WINNING_RECORDS_PREFIX + key, e);
         }
 
     }
