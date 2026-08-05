@@ -158,6 +158,61 @@ public class RedisUtil {
         }
     }
 
+
+    /**
+     * 原子写入，仅当 key 不存在时成功。
+     * 用于业务幂等控制。
+     *
+     * @param key key
+     * @param value value
+     * @param time 过期时间，单位秒
+     * @return true：获得处理权；false：key 已存在
+     */
+    public boolean setIfAbsent(
+            String key,
+            String value,
+            long time) {
+
+        if (!StringUtils.hasText(key)
+                || !StringUtils.hasText(value)
+                || time <= 0) {
+            throw new IllegalArgumentException(
+                    "Redis SET NX 参数无效"
+            );
+        }
+
+        try {
+            Boolean success =
+                    stringRedisTemplate
+                            .opsForValue()
+                            .setIfAbsent(
+                                    key,
+                                    value,
+                                    time,
+                                    TimeUnit.SECONDS
+                            );
+
+            return Boolean.TRUE.equals(success);
+
+        } catch (Exception e) {
+            logger.error(
+                    "RedisUtil error, setIfAbsent({}, {} seconds)",
+                    key,
+                    time,
+                    e
+            );
+
+            /*
+             * 幂等服务异常时不能返回 false。
+             * false 会被误认为重复消息并直接确认，造成消息丢失。
+             * 抛出异常才能触发 RabbitMQ 重试。
+             */
+            throw new IllegalStateException(
+                    "Redis SET NX 执行失败",
+                    e
+            );
+        }
+    }
 }
 /**
  * 1. 核心功能拆解

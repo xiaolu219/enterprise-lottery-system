@@ -2,6 +2,7 @@ package com.example.lotterysystem;
 
 import com.example.lotterysystem.common.errorcode.ServiceErrorCodeConstants;
 import com.example.lotterysystem.common.exception.ServiceException;
+import com.example.lotterysystem.common.utils.RedisUtil;
 import com.example.lotterysystem.controller.param.DrawPrizeParam;
 import com.example.lotterysystem.dao.dataobject.ActivityPrizeDO;
 import com.example.lotterysystem.dao.mapper.ActivityPrizeMapper;
@@ -33,6 +34,7 @@ class MqReceiverUnitTest {
     private ThreadPoolTaskExecutor taskExecutor;
     private ActivityPrizeMapper activityPrizeMapper;
     private WinningRecordMapper winningRecordMapper;
+    private RedisUtil redisUtil;
 
     @BeforeEach
     void setUp() {
@@ -48,6 +50,8 @@ class MqReceiverUnitTest {
                 mock(ActivityPrizeMapper.class);
         winningRecordMapper =
                 mock(WinningRecordMapper.class);
+
+        redisUtil = mock(RedisUtil.class);
 
         ReflectionTestUtils.setField(
                 receiver,
@@ -78,6 +82,18 @@ class MqReceiverUnitTest {
                 "winningRecordMapper",
                 winningRecordMapper
         );
+
+        ReflectionTestUtils.setField(
+                receiver,
+                "redisUtil",
+                redisUtil
+        );
+
+        when(redisUtil.setIfAbsent(
+                anyString(),
+                anyString(),
+                anyLong()
+        )).thenReturn(true);
     }
 
     @Test
