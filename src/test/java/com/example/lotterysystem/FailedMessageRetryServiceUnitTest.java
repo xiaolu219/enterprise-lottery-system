@@ -1,11 +1,12 @@
 package com.example.lotterysystem;
 
+import com.example.lotterysystem.common.exception.RabbitPublishException;
 import com.example.lotterysystem.dao.dataobject.FailedMessageDO;
 import com.example.lotterysystem.dao.mapper.FailedMessageMapper;
 import com.example.lotterysystem.service.mq.FailedMessageRetryService;
+import com.example.lotterysystem.service.mq.ReliableRabbitPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Map;
@@ -20,17 +21,18 @@ class FailedMessageRetryServiceUnitTest {
 
     private FailedMessageRetryService service;
     private FailedMessageMapper failedMessageMapper;
-    private RabbitTemplate rabbitTemplate;
+    private ReliableRabbitPublisher reliableRabbitPublisher;
 
     @BeforeEach
     void setUp() {
-        service = new FailedMessageRetryService();
+        service =
+                new FailedMessageRetryService();
 
         failedMessageMapper =
                 mock(FailedMessageMapper.class);
 
-        rabbitTemplate =
-                mock(RabbitTemplate.class);
+        reliableRabbitPublisher =
+                mock(ReliableRabbitPublisher.class);
 
         ReflectionTestUtils.setField(
                 service,
@@ -40,8 +42,8 @@ class FailedMessageRetryServiceUnitTest {
 
         ReflectionTestUtils.setField(
                 service,
-                "rabbitTemplate",
-                rabbitTemplate
+                "reliableRabbitPublisher",
+                reliableRabbitPublisher
         );
     }
 
@@ -59,7 +61,9 @@ class FailedMessageRetryServiceUnitTest {
         verify(failedMessageMapper, never())
                 .selectByMessageId(anyString());
 
-        verifyNoInteractions(rabbitTemplate);
+        verifyNoInteractions(
+                reliableRabbitPublisher
+        );
     }
 
     @Test
@@ -86,18 +90,20 @@ class FailedMessageRetryServiceUnitTest {
                 service.retry("message-1001")
         );
 
-        verify(rabbitTemplate)
-                .convertAndSend(
+        verify(reliableRabbitPublisher)
+                .publish(
                         eq(EXCHANGE_NAME),
                         eq(ROUTING),
-                        argThat((Object message) ->
-                                message instanceof Map
-                                        && "message-1001"
-                                        .equals(
-                                                ((Map<?, ?>) message)
-                                                        .get("messageId")
-                                        )
-                        )
+                        argThat(
+                                (Object message) ->
+                                        message instanceof Map
+                                                && "message-1001"
+                                                .equals(
+                                                        ((Map<?, ?>) message)
+                                                                .get("messageId")
+                                                )
+                        ),
+                        eq("message-1001")
                 );
 
         verify(failedMessageMapper)
@@ -108,10 +114,10 @@ class FailedMessageRetryServiceUnitTest {
     }
 
     @Test
-    void shouldRecordFailureWhenRepublishFails() {
-        RuntimeException originalFailure =
-                new RuntimeException(
-                        "simulated broker failure"
+    void shouldRecordFailureWhenBrokerDoesNotConfirm() {
+        RabbitPublishException originalFailure =
+                new RabbitPublishException(
+                        "simulated broker nack"
                 );
 
         when(failedMessageMapper.claimForRetry(
@@ -129,34 +135,38 @@ class FailedMessageRetryServiceUnitTest {
         );
 
         doThrow(originalFailure)
-                .when(rabbitTemplate)
-                .convertAndSend(
+                .when(reliableRabbitPublisher)
+                .publish(
                         eq(EXCHANGE_NAME),
                         eq(ROUTING),
-                        any(Object.class)
+                        any(Object.class),
+                        eq("message-1001")
                 );
 
-        RuntimeException thrown =
+        RabbitPublishException thrown =
                 assertThrows(
-                        RuntimeException.class,
+                        RabbitPublishException.class,
                         () -> service.retry(
                                 "message-1001"
                         )
                 );
 
-        assertSame(originalFailure, thrown);
+        assertSame(
+                originalFailure,
+                thrown
+        );
 
         verify(failedMessageMapper)
                 .markRetryFailure(
                         eq("message-1001"),
                         contains(
-                                "simulated broker failure"
+                                "simulated broker nack"
                         ),
                         eq(3)
                 );
 
         verify(failedMessageMapper, never())
-                .markSucceeded(anyString());
+                .markRequeued(anyString());
     }
 
     @Test
@@ -177,10 +187,14 @@ class FailedMessageRetryServiceUnitTest {
 
         assertThrows(
                 RuntimeException.class,
-                () -> service.retry("message-1001")
+                () -> service.retry(
+                        "message-1001"
+                )
         );
 
-        verifyNoInteractions(rabbitTemplate);
+        verifyNoInteractions(
+                reliableRabbitPublisher
+        );
 
         verify(failedMessageMapper)
                 .markRetryFailure(
@@ -199,7 +213,7 @@ class FailedMessageRetryServiceUnitTest {
 
         verifyNoInteractions(
                 failedMessageMapper,
-                rabbitTemplate
+                reliableRabbitPublisher
         );
     }
 

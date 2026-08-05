@@ -10,13 +10,13 @@ import com.example.lotterysystem.controller.param.ShowWinningRecordsParam;
 import com.example.lotterysystem.dao.dataobject.*;
 import com.example.lotterysystem.dao.mapper.*;
 import com.example.lotterysystem.service.DrawPrizeService;
+import com.example.lotterysystem.service.mq.ReliableRabbitPublisher;
 import com.example.lotterysystem.service.dto.WinningRecordDTO;
 import com.example.lotterysystem.service.enums.ActivityPrizeStatusEnum;
 import com.example.lotterysystem.service.enums.ActivityPrizeTiersEnum;
 import com.example.lotterysystem.service.enums.ActivityStatusEnum;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -40,7 +40,7 @@ public class DrawPrizeServiceImpl implements DrawPrizeService {
     private final Long WINNING_RECORDS_TIMEOUT = 60 * 60 * 24 * 2L;
 
     @Autowired
-    private RabbitTemplate rabbitTemplate;
+    private ReliableRabbitPublisher reliableRabbitPublisher;
     @Autowired
     private ActivityMapper activityMapper;
     @Autowired
@@ -56,14 +56,38 @@ public class DrawPrizeServiceImpl implements DrawPrizeService {
 
     @Override
     public void drawPrize(DrawPrizeParam param) {
-        Map<String, String> map = new HashMap<>();
-        map.put("messageId", String.valueOf(UUID.randomUUID()));
-        map.put("messageData", JacksonUtil.writeValueAsString(param));
-        // 发消息: 交换机、绑定的key、消息体
-        rabbitTemplate.convertAndSend(EXCHANGE_NAME, ROUTING, map);
-        logger.info("mq消息发送成功：map={}", JacksonUtil.writeValueAsString(map));
-    }
+        String messageId =
+                UUID.randomUUID().toString();
 
+        Map<String, String> message =
+                new HashMap<>();
+
+        message.put(
+                "messageId",
+                messageId
+        );
+
+        message.put(
+                "messageData",
+                JacksonUtil.writeValueAsString(param)
+        );
+
+        reliableRabbitPublisher.publish(
+                EXCHANGE_NAME,
+                ROUTING,
+                message,
+                messageId
+        );
+
+        /*
+         * 不再打印完整消息内容，
+         * 避免中奖人员和联系方式进入日志。
+         */
+        logger.info(
+                "抽奖消息经Broker确认并成功路由，messageId={}",
+                messageId
+        );
+    }
     @Override
     public Boolean checkDrawPrizeParam(DrawPrizeParam param) {
 

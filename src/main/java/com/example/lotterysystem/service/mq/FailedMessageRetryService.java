@@ -5,7 +5,6 @@ import com.example.lotterysystem.dao.dataobject.FailedMessageDO;
 import com.example.lotterysystem.dao.mapper.FailedMessageMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -31,7 +30,7 @@ public class FailedMessageRetryService {
     private FailedMessageMapper failedMessageMapper;
 
     @Autowired
-    private RabbitTemplate rabbitTemplate;
+    private ReliableRabbitPublisher reliableRabbitPublisher;
 
     /**
      * 显式重试一条死信。
@@ -78,10 +77,11 @@ public class FailedMessageRetryService {
                             failedMessage.getMessageData()
                     );
 
-            rabbitTemplate.convertAndSend(
+            reliableRabbitPublisher.publish(
                     EXCHANGE_NAME,
                     ROUTING,
-                    message
+                    message,
+                    messageId
             );
 
             int updated =
