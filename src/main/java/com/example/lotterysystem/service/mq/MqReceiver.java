@@ -10,6 +10,7 @@ import com.example.lotterysystem.controller.param.DrawPrizeParam;
 import com.example.lotterysystem.dao.dataobject.ActivityPrizeDO;
 import com.example.lotterysystem.dao.dataobject.WinningRecordDO;
 import com.example.lotterysystem.dao.mapper.ActivityPrizeMapper;
+import com.example.lotterysystem.dao.mapper.FailedMessageMapper;
 import com.example.lotterysystem.dao.mapper.WinningRecordMapper;
 import com.example.lotterysystem.service.DrawPrizeService;
 import com.example.lotterysystem.service.activitystatus.ActivityStatusManager;
@@ -63,6 +64,9 @@ public class MqReceiver {
     private ActivityPrizeMapper activityPrizeMapper;
     @Autowired
     private WinningRecordMapper winningRecordMapper;
+
+    @Autowired
+    private FailedMessageMapper failedMessageMapper;
     @Autowired
     private RedisUtil redisUtil;
 
@@ -139,6 +143,8 @@ public class MqReceiver {
 
             syncExecute(winningRecordDOList);
 
+            markFailedMessageSucceeded(messageId);
+
         } catch (ServiceException e) {
             logger.error(
                     "处理 MQ 消息异常！{}:{}",
@@ -188,6 +194,34 @@ public class MqReceiver {
             }
 
             throw e;
+        }
+    }
+
+    /**
+     * 重试消息只有在抽奖业务真正完成后，
+     * 才能标记为成功。
+     *
+     * 普通消息在 failed_message 表中不存在，
+     * 更新结果为0，不影响正常业务。
+     */
+    private void markFailedMessageSucceeded(
+            String messageId) {
+
+        if (failedMessageMapper == null
+                || messageId == null
+                || messageId.isBlank()) {
+            return;
+        }
+
+        int updated =
+                failedMessageMapper
+                        .markSucceeded(messageId);
+
+        if (updated > 0) {
+            logger.info(
+                    "死信重试业务处理成功，messageId={}",
+                    messageId
+            );
         }
     }
     /**

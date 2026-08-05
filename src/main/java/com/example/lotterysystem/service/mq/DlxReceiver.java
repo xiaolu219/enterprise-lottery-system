@@ -28,6 +28,9 @@ public class DlxReceiver {
     private static final String PENDING_STATUS =
             "PENDING";
 
+    private static final int MAX_RETRY_COUNT =
+            3;
+
     @Autowired
     private FailedMessageMapper failedMessageMapper;
 
@@ -62,18 +65,28 @@ public class DlxReceiver {
             return;
         }
 
+        int reopened =
+                failedMessageMapper
+                        .markReturnedToDeadLetter(
+                                messageId,
+                                messageData,
+                                MAX_RETRY_COUNT
+                        );
+
+        if (reopened > 0) {
+            logger.warn(
+                    "重投消息再次进入死信队列，messageId={}",
+                    messageId
+            );
+            return;
+        }
+
         logger.info(
                 "死信消息已存在，忽略重复写入，messageId={}",
                 messageId
         );
     }
 
-    /**
-     * 新消息使用生产者生成的 messageId。
-     *
-     * 兼容历史消息：缺少 messageId 时，
-     * 使用完整消息内容的 SHA-256 生成稳定标识。
-     */
     private String resolveMessageId(
             Map<String, String> message,
             String messageData) {
