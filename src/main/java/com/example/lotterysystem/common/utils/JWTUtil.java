@@ -11,7 +11,6 @@ import org.springframework.util.StringUtils;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -75,12 +74,17 @@ public class JWTUtil {
     /**
      * 从token中获取用户ID
      */
-    public static Integer getUserIdFromToken(String jwtToken) {
+    public static Long getUserIdFromToken(String jwtToken) {
         Claims claims = JWTUtil.parseJWT(jwtToken);
-        if (claims != null) {
-            Map<String, Object> userInfo = new HashMap<>(claims);
-            return (Integer) userInfo.get("userId");
+        if (claims == null) {
+            return null;
         }
-        return null;
+
+        Object userId = claims.get("id");
+        if (!(userId instanceof Number number)) {
+            return null;
+        }
+
+        return number.longValue();
     }
 }

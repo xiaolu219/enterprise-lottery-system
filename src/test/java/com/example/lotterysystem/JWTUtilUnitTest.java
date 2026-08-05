@@ -34,7 +34,7 @@ class JWTUtilUnitTest {
     @Test
     void shouldGenerateAndParseJwt() {
         Map<String, Object> claims = new HashMap<>();
-        claims.put("userId", 1001L);
+        claims.put("id", 1001L);
         claims.put("identity", "USER");
 
         String token = JWTUtil.genJwt(claims);
@@ -43,14 +43,14 @@ class JWTUtilUnitTest {
         assertNotNull(token);
         assertFalse(token.isBlank());
         assertNotNull(parsedClaims);
-        assertEquals("1001", String.valueOf(parsedClaims.get("userId")));
+        assertEquals("1001", String.valueOf(parsedClaims.get("id")));
         assertEquals("USER", parsedClaims.get("identity"));
     }
 
     @Test
     void shouldRejectTamperedJwt() {
         Map<String, Object> claims = new HashMap<>();
-        claims.put("userId", 1001L);
+        claims.put("id", 1001L);
 
         String token = JWTUtil.genJwt(claims);
         String tamperedToken = token + "x";
@@ -58,5 +58,22 @@ class JWTUtilUnitTest {
         Claims parsedClaims = JWTUtil.parseJWT(tamperedToken);
 
         assertNull(parsedClaims);
+    }
+    @Test
+    void shouldExtractLongUserIdFromProductionClaim() {
+        long userId = 3_000_000_000L;
+
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", userId);
+
+        String token = JWTUtil.genJwt(claims);
+
+        Long extractedUserId =
+                JWTUtil.getUserIdFromToken(token);
+
+        assertEquals(
+                Long.valueOf(userId),
+                extractedUserId
+        );
     }
 }
