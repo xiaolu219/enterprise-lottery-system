@@ -219,8 +219,7 @@ public class DrawPrizeServiceImpl implements DrawPrizeService {
                 param.getActivityId(), param.getPrizeId());
         // 存放记录到redis
         if (CollectionUtils.isEmpty(winningRecordDOList)) {
-            logger.info("查询的中奖记录为空！param:{}",
-                    JacksonUtil.writeValueAsString(param));
+            logger.info("查询的中奖记录为空");
             return Arrays.asList();
         }
         cacheWinningRecords(key, winningRecordDOList, WINNING_RECORDS_TIMEOUT);
@@ -276,8 +275,7 @@ public class DrawPrizeServiceImpl implements DrawPrizeService {
         try {
             if (!StringUtils.hasText(key)
                     || CollectionUtils.isEmpty(winningRecordDOList)) {
-                logger.warn("要缓存的内容为空！key:{}, value:{}",
-                        key, JacksonUtil.writeValueAsString(winningRecordDOList));
+                logger.warn("要缓存的中奖记录为空，key={}", key);
                 return;
             }
 

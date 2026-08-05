@@ -44,8 +44,7 @@ public class DrawPrizeController {
     @RequestMapping("/winning-records/show")
     public CommonResult<List<WinningRecordResult>> showWinningRecords(
             @Validated @RequestBody ShowWinningRecordsParam param) {
-        logger.info("showWinningRecords ShowWinningRecordsParam:{}",
-                JacksonUtil.writeValueAsString(param));
+        logger.info("接收到中奖记录查询请求");
         List<WinningRecordDTO> winningRecordDTOList = drawPrizeService.getRecords(param);
         return CommonResult.success(
                 convertToWinningRecordResultList(winningRecordDTOList));

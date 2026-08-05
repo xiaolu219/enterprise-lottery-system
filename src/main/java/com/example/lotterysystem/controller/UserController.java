@@ -67,7 +67,7 @@ public class UserController {
      */
     @RequestMapping("/verification-code/send")
     public CommonResult<Boolean> sendVerificationCode(String phoneNumber) {
-        logger.info("sendVerificationCode phoneNumber:{}", phoneNumber);
+        logger.info("接收到发送验证码请求");
         verificationCodeService.sendVerificationCode(phoneNumber);
         return CommonResult.success(Boolean.TRUE);
     }

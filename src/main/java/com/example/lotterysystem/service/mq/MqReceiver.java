@@ -76,8 +76,8 @@ public class MqReceiver {
             throws Exception {
 
         logger.info(
-                "MQ成功接收到消息，message:{}",
-                JacksonUtil.writeValueAsString(message)
+                "MQ接收到抽奖消息，messageId={}",
+                message.get("messageId")
         );
 
         String paramString =

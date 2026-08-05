@@ -43,7 +43,7 @@ public class RedisUtil {
             stringRedisTemplate.opsForValue().set(key, value);
             return true;
         } catch (Exception e) {
-            logger.error("RedisUtil error, set({}, {})", key, value, e);
+            logger.error("Redis操作失败，key={}", key, e);
             return false;
         }
     }
@@ -61,7 +61,7 @@ public class RedisUtil {
             stringRedisTemplate.opsForValue().set(key, value, time, TimeUnit.SECONDS);
             return true;
         } catch (Exception e) {
-            logger.error("RedisUtil error, set({}, {}, {})", key, value, time, e);
+            logger.error("Redis操作失败，key={}", key, e);
             return false;
         }
     }

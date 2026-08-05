@@ -154,8 +154,7 @@ public class ActivityServiceImpl implements     ActivityService {
         // 查询 redis
         ActivityDetailDTO detailDTO = getActivityFromCache(activityId);
         if (null != detailDTO) {
-            logger.info("查询活动详细信息成功！detailDTO={}",
-                    JacksonUtil.writeValueAsString(detailDTO));
+            logger.info("查询活动详细信息成功");
             return detailDTO;
         }
 
@@ -227,9 +226,7 @@ public class ActivityServiceImpl implements     ActivityService {
                     JacksonUtil.writeValueAsString(detailDTO),
                     ACTIVITY_TIMEOUT);
         } catch (Exception e) {
-            logger.error("缓存活动异常，ActivityDetailDTO={}",
-                    JacksonUtil.writeValueAsString(detailDTO),
-                    e);
+            logger.error("缓存活动异常", e);
         }
     }
 

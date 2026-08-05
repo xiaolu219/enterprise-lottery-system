@@ -40,7 +40,7 @@ public class VerificationCodeServiceImpl implements VerificationCodeService {
 
         // 1. 控制台输出（保留，方便服务器日志查看）
         logger.info("========== 验证码发送 ==========");
-        logger.info("接收手机号：{}", phoneNumber);
+        logger.info("开始处理验证码发送请求");
         logger.info("验证码：{}", code);
         logger.info("有效期：{}秒", VERIFICATION_CODE_TIMEOUT);
         logger.info("================================");
