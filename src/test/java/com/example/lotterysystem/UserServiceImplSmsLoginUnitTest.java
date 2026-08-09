@@ -187,6 +187,7 @@ class UserServiceImplSmsLoginUnitTest {
                         "9999"
                 );
     }
+
     @Test
     void smsLoginShouldRejectExpiredVerificationCode() {
         ShortMessageLoginParam param =
@@ -225,6 +226,7 @@ class UserServiceImplSmsLoginUnitTest {
                         VALID_CODE
                 );
     }
+
     @Test
     void smsLoginShouldReturnJwtWhenCodeMatches() {
         ShortMessageLoginParam param =
@@ -329,6 +331,95 @@ class UserServiceImplSmsLoginUnitTest {
                         null
                 );
     }
+
+    @Test
+    void smsLoginShouldSucceedWhenMandatoryIdentityIsNull() {
+        ShortMessageLoginParam param =
+                createLoginParam(
+                        VALID_PHONE,
+                        VALID_CODE,
+                        null
+                );
+
+        UserDO user =
+                createUser(
+                        UserIdentityEnum.NORMAL
+                );
+
+        when(
+                userMapper.selectByPhoneNumber(
+                        any(Encrypt.class)
+                )
+        ).thenReturn(user);
+
+        when(
+                verificationCodeService
+                        .verifyAndConsumeVerificationCode(
+                                VALID_PHONE,
+                                VALID_CODE
+                        )
+        ).thenReturn(true);
+
+        UserLoginDTO result =
+                userService.login(param);
+
+        assertNotNull(result);
+
+        assertEquals(
+                UserIdentityEnum.NORMAL,
+                result.getIdentity()
+        );
+
+        Claims claims =
+                JWTUtil.parseJWT(
+                        result.getToken()
+                );
+
+        assertNotNull(claims);
+
+        assertEquals(
+                UserIdentityEnum.NORMAL.name(),
+                claims.get("identity")
+        );
+    }
+
+    @Test
+    void smsLoginShouldCallVerifyAndConsumeWithExactParameters() {
+        ShortMessageLoginParam param =
+                createLoginParam(
+                        VALID_PHONE,
+                        VALID_CODE,
+                        null
+                );
+
+        UserDO user =
+                createUser(
+                        UserIdentityEnum.NORMAL
+                );
+
+        when(
+                userMapper.selectByPhoneNumber(
+                        any(Encrypt.class)
+                )
+        ).thenReturn(user);
+
+        when(
+                verificationCodeService
+                        .verifyAndConsumeVerificationCode(
+                                VALID_PHONE,
+                                VALID_CODE
+                        )
+        ).thenReturn(true);
+
+        userService.login(param);
+
+        verify(verificationCodeService, times(1))
+                .verifyAndConsumeVerificationCode(
+                        VALID_PHONE,
+                        VALID_CODE
+                );
+    }
+
     private ShortMessageLoginParam createLoginParam(
             String mobile,
             String code,
