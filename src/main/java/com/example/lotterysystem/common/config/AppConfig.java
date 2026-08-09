@@ -1,5 +1,6 @@
 package com.example.lotterysystem.common.config;
 
+import com.example.lotterysystem.common.interceptor.AdminInterceptor;
 import com.example.lotterysystem.common.interceptor.LoginInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
@@ -9,13 +10,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * @author: yibo
- */
 @Configuration
 public class AppConfig implements WebMvcConfigurer {
     @Autowired
     private LoginInterceptor loginInterceptor;
+    @Autowired
+    private AdminInterceptor adminInterceptor;
 
     private final List<String> excludes = Arrays.asList(
             "/**/*.html",
@@ -35,6 +35,11 @@ public class AppConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(loginInterceptor)
                 .addPathPatterns("/**")
-                .excludePathPatterns(excludes);
+                .excludePathPatterns(excludes)
+                .order(0);
+
+        registry.addInterceptor(adminInterceptor)
+                .addPathPatterns("/activity/create")
+                .order(1);
     }
 }
