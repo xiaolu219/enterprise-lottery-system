@@ -39,7 +39,7 @@ public class AppConfig implements WebMvcConfigurer {
                 .order(0);
 
         registry.addInterceptor(adminInterceptor)
-                .addPathPatterns("/activity/create")
+                .addPathPatterns("/activity/create", "/draw-prize")
                 .order(1);
     }
 }
