@@ -35,6 +35,10 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.example.lotterysystem.controller.param.PageParam;
+import com.example.lotterysystem.service.dto.ActivityDTO;
+import com.example.lotterysystem.service.dto.PageListDTO;
+
 
 @WebMvcTest(ActivityController.class)
 @Import({AppConfig.class, LoginInterceptor.class})
@@ -100,6 +104,12 @@ class ActivityControllerAuthorizationWebMvcTest {
         dto.setPrizeDTOList(List.of());
         dto.setUserDTOList(List.of());
         when(activityService.getActivityDetail(any())).thenReturn(dto);
+    }
+
+    private void stubFindActivityListSuccess() {
+        List<ActivityDTO> emptyRecords = List.of(); // 使用空列表，确保 records 非 null
+        PageListDTO<ActivityDTO> pageListDTO = new PageListDTO<>(0, emptyRecords);
+        when(activityService.findActivityList(any(PageParam.class))).thenReturn(pageListDTO);
     }
 
     // 1. NORMAL = 403
@@ -280,5 +290,87 @@ class ActivityControllerAuthorizationWebMvcTest {
                 .andExpect(status().isForbidden());
 
         verify(activityService, never()).getActivityDetail(any());
+    }
+
+
+
+    // ========== /activity/find-list 授权测试 ==========
+
+    // 1. 无 Token → 401
+    @Test
+    void unauthenticatedUserShouldReceive401WhenFindingActivityList() throws Exception {
+        // 不 stub Service，验证未被调用
+
+        mockMvc.perform(get("/activity/find-list"))
+                .andExpect(status().isUnauthorized());
+
+        verify(activityService, never()).findActivityList(any(PageParam.class));
+    }
+
+    // 2. NORMAL → 403
+    @Test
+    void normalUserShouldNotBeAllowedToFindActivityList() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 1001L);
+        claims.put("identity", "NORMAL");
+        String normalToken = JWTUtil.genJwt(claims);
+
+        // 不 stub Service，验证未被调用
+
+        mockMvc.perform(get("/activity/find-list")
+                        .header("user_token", normalToken))
+                .andExpect(status().isForbidden());
+
+        verify(activityService, never()).findActivityList(any(PageParam.class));
+    }
+
+    // 3. ADMIN → 200（唯一需要 stub 的场景）
+    @Test
+    void adminUserShouldBeAllowedToFindActivityList() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 9001L);
+        claims.put("identity", "ADMIN");
+        String adminToken = JWTUtil.genJwt(claims);
+
+        stubFindActivityListSuccess(); // 构造最小合法返回值，records 非 null
+
+        mockMvc.perform(get("/activity/find-list")
+                        .header("user_token", adminToken))
+                .andExpect(status().isOk());
+
+        verify(activityService, times(1)).findActivityList(any(PageParam.class));
+    }
+
+    // 4. 有效 JWT 但无 identity → 403
+    @Test
+    void tokenWithoutIdentityShouldNotBeAllowedToFindActivityList() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 9001L);  // 注意：不包含 "identity"
+        String token = JWTUtil.genJwt(claims);
+
+        // 不 stub Service，验证未被调用
+
+        mockMvc.perform(get("/activity/find-list")
+                        .header("user_token", token))
+                .andExpect(status().isForbidden());
+
+        verify(activityService, never()).findActivityList(any(PageParam.class));
+    }
+
+    // 5. UNKNOWN_ROLE → 403
+    @Test
+    void tokenWithUnknownIdentityShouldNotBeAllowedToFindActivityList() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 9001L);
+        claims.put("identity", "UNKNOWN_ROLE");
+        String token = JWTUtil.genJwt(claims);
+
+        // 不 stub Service，验证未被调用
+
+        mockMvc.perform(get("/activity/find-list")
+                        .header("user_token", token))
+                .andExpect(status().isForbidden());
+
+        verify(activityService, never()).findActivityList(any(PageParam.class));
     }
 }
