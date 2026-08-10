@@ -1,5 +1,10 @@
 package com.example.lotterysystem;
+import com.example.lotterysystem.service.dto.PageListDTO;
+import com.example.lotterysystem.service.dto.PrizeDTO;
 
+import java.util.Collections;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import com.example.lotterysystem.common.config.AppConfig;
 import com.example.lotterysystem.common.interceptor.LoginInterceptor;
 import com.example.lotterysystem.common.utils.JWTUtil;
@@ -83,6 +88,99 @@ class PrizeControllerAuthorizationWebMvcTest {
                 "prizePic", "test.jpg",
                 MediaType.IMAGE_JPEG_VALUE,
                 "dummy".getBytes(StandardCharsets.UTF_8));
+    }
+
+    private PageListDTO<PrizeDTO> stubFindPrizeListSuccess() {
+        PrizeDTO dto = new PrizeDTO();
+        dto.setPrizeId(1L);
+        dto.setName("Test Prize");
+        dto.setDescription("A test prize");
+        dto.setImageUrl("test.png");
+        dto.setPrice(new BigDecimal("99.99"));
+
+        PageListDTO<PrizeDTO> page =
+                new PageListDTO<>(1, Collections.singletonList(dto));
+
+        when(prizeService.findPrizeList(any())).thenReturn(page);
+        return page;
+    }
+
+
+    // ===== /prize/find-list tests =====
+
+    @Test
+    void normalUserShouldNotBeAllowedToFindPrizeList() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 1001L);
+        claims.put("identity", "NORMAL");
+        String normalToken = JWTUtil.genJwt(claims);
+
+        mockMvc.perform(get("/prize/find-list")
+                        .param("currentPage", "1")
+                        .param("pageSize", "10")
+                        .header("user_token", normalToken))
+                .andExpect(status().isForbidden());
+
+        verify(prizeService, never()).findPrizeList(any());
+    }
+
+    @Test
+    void adminUserShouldBeAllowedToFindPrizeList() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 9001L);
+        claims.put("identity", "ADMIN");
+        String adminToken = JWTUtil.genJwt(claims);
+
+        stubFindPrizeListSuccess();
+
+        mockMvc.perform(get("/prize/find-list")
+                        .param("currentPage", "1")
+                        .param("pageSize", "10")
+                        .header("user_token", adminToken))
+                .andExpect(status().isOk());
+
+        verify(prizeService, times(1)).findPrizeList(any());
+    }
+
+    @Test
+    void unauthenticatedUserShouldReceive401WhenFindingPrizeList() throws Exception {
+        mockMvc.perform(get("/prize/find-list")
+                        .param("currentPage", "1")
+                        .param("pageSize", "10"))
+                .andExpect(status().isUnauthorized());
+
+        verify(prizeService, never()).findPrizeList(any());
+    }
+
+    @Test
+    void tokenWithoutIdentityShouldNotBeAllowedToFindPrizeList() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 1001L);
+        String token = JWTUtil.genJwt(claims);
+
+        mockMvc.perform(get("/prize/find-list")
+                        .param("currentPage", "1")
+                        .param("pageSize", "10")
+                        .header("user_token", token))
+                .andExpect(status().isForbidden());
+
+        verify(prizeService, never()).findPrizeList(any());
+    }
+
+    @Test
+    void tokenWithUnknownIdentityShouldNotBeAllowedToFindPrizeList() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 1001L);
+        claims.put("identity", "UNKNOWN_ROLE");
+        String token = JWTUtil.genJwt(claims);
+
+        mockMvc.perform(get("/prize/find-list")
+                        .param("currentPage", "1")
+                        .param("pageSize", "10")
+                        .header("user_token", token))
+                .andExpect(status().isForbidden());
+
+        verify(prizeService, never()).findPrizeList(any());
     }
 
     private MockMultipartFile buildDummyFileForUpload() {
