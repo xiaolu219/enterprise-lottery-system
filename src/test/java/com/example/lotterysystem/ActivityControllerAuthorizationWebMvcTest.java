@@ -8,6 +8,7 @@ import com.example.lotterysystem.controller.param.CreateActivityParam;
 import com.example.lotterysystem.controller.param.CreatePrizeByActivityParam;
 import com.example.lotterysystem.controller.param.CreateUserByActivityParam;
 import com.example.lotterysystem.service.ActivityService;
+import com.example.lotterysystem.service.dto.ActivityDetailDTO;
 import com.example.lotterysystem.service.dto.CreateActivityDTO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterAll;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ActivityController.class)
@@ -88,6 +90,16 @@ class ActivityControllerAuthorizationWebMvcTest {
         CreateActivityDTO dto = new CreateActivityDTO();
         dto.setActivityId(100L);
         when(activityService.createActivity(any())).thenReturn(dto);
+    }
+
+    private void stubGetActivityDetailSuccess() {
+        ActivityDetailDTO dto = new ActivityDetailDTO();
+        dto.setActivityId(1L);
+        dto.setActivityName("Test Activity");
+        dto.setDesc("Test Description");
+        dto.setPrizeDTOList(List.of());
+        dto.setUserDTOList(List.of());
+        when(activityService.getActivityDetail(any())).thenReturn(dto);
     }
 
     // 1. NORMAL = 403
@@ -191,5 +203,82 @@ class ActivityControllerAuthorizationWebMvcTest {
                 .andExpect(status().isForbidden());
 
         verify(activityService, never()).createActivity(any());
+    }
+
+    // ===== /activity-detail/find tests =====
+
+    // 1. NORMAL = 403
+    @Test
+    void normalUserShouldNotBeAllowedToFindActivityDetail() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 1001L);
+        claims.put("identity", "NORMAL");
+        String normalToken = JWTUtil.genJwt(claims);
+
+        mockMvc.perform(get("/activity-detail/find")
+                        .param("activityId", "1")
+                        .header("user_token", normalToken))
+                .andExpect(status().isForbidden());
+
+        verify(activityService, never()).getActivityDetail(any());
+    }
+
+    // 2. ADMIN = 200
+    @Test
+    void adminUserShouldBeAllowedToFindActivityDetail() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 9001L);
+        claims.put("identity", "ADMIN");
+        String adminToken = JWTUtil.genJwt(claims);
+
+        stubGetActivityDetailSuccess();
+
+        mockMvc.perform(get("/activity-detail/find")
+                        .param("activityId", "1")
+                        .header("user_token", adminToken))
+                .andExpect(status().isOk());
+
+        verify(activityService, times(1)).getActivityDetail(any());
+    }
+
+    // 3. No token = 401
+    @Test
+    void unauthenticatedUserShouldReceive401WhenFindingActivityDetail() throws Exception {
+        mockMvc.perform(get("/activity-detail/find")
+                        .param("activityId", "1"))
+                .andExpect(status().isUnauthorized());
+
+        verify(activityService, never()).getActivityDetail(any());
+    }
+
+    // 4. Valid JWT without identity claim = 403
+    @Test
+    void tokenWithoutIdentityShouldNotBeAllowedToFindActivityDetail() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 1001L);
+        String token = JWTUtil.genJwt(claims);
+
+        mockMvc.perform(get("/activity-detail/find")
+                        .param("activityId", "1")
+                        .header("user_token", token))
+                .andExpect(status().isForbidden());
+
+        verify(activityService, never()).getActivityDetail(any());
+    }
+
+    // 5. Valid JWT with unknown identity = 403
+    @Test
+    void tokenWithUnknownIdentityShouldNotBeAllowedToFindActivityDetail() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 1001L);
+        claims.put("identity", "UNKNOWN_ROLE");
+        String token = JWTUtil.genJwt(claims);
+
+        mockMvc.perform(get("/activity-detail/find")
+                        .param("activityId", "1")
+                        .header("user_token", token))
+                .andExpect(status().isForbidden());
+
+        verify(activityService, never()).getActivityDetail(any());
     }
 }
