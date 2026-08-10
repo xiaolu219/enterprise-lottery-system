@@ -25,7 +25,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -83,10 +82,18 @@ class PrizeControllerAuthorizationWebMvcTest {
         return new MockMultipartFile(
                 "prizePic", "test.jpg",
                 MediaType.IMAGE_JPEG_VALUE,
-                "dummy-image-content".getBytes(StandardCharsets.UTF_8));
+                "dummy".getBytes(StandardCharsets.UTF_8));
     }
 
-    // RED: NORMAL should be rejected
+    private MockMultipartFile buildDummyFileForUpload() {
+        return new MockMultipartFile(
+                "file", "test.png",
+                MediaType.IMAGE_PNG_VALUE,
+                new byte[]{1, 2, 3});
+    }
+
+    // ===== /prize/create tests =====
+
     @Test
     void normalUserShouldNotBeAllowedToCreatePrize() throws Exception {
         Map<String, Object> claims = new HashMap<>();
@@ -105,7 +112,6 @@ class PrizeControllerAuthorizationWebMvcTest {
         verify(prizeService, never()).createPrize(any(), any());
     }
 
-    // GREEN: ADMIN should be allowed
     @Test
     void adminUserShouldBeAllowedToCreatePrize() throws Exception {
         Map<String, Object> claims = new HashMap<>();
@@ -123,4 +129,52 @@ class PrizeControllerAuthorizationWebMvcTest {
 
         verify(prizeService, times(1)).createPrize(any(), any());
     }
+
+    // ===== /pic/upload tests =====
+
+    @Test
+    void normalUserShouldNotBeAllowedToUploadPicture() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 1001L);
+        claims.put("identity", "NORMAL");
+        String normalToken = JWTUtil.genJwt(claims);
+
+        when(pictureService.savePicture(any())).thenReturn("uploaded.png");
+
+        mockMvc.perform(multipart("/pic/upload")
+                        .file(buildDummyFileForUpload())
+                        .header("user_token", normalToken))
+                .andExpect(status().isForbidden());
+
+        verify(pictureService, never()).savePicture(any());
+    }
+
+    @Test
+    void adminUserShouldBeAllowedToUploadPicture() throws Exception {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", 9001L);
+        claims.put("identity", "ADMIN");
+        String adminToken = JWTUtil.genJwt(claims);
+
+        when(pictureService.savePicture(any())).thenReturn("uploaded.png");
+
+        mockMvc.perform(multipart("/pic/upload")
+                        .file(buildDummyFileForUpload())
+                        .header("user_token", adminToken))
+                .andExpect(status().isOk());
+
+        verify(pictureService, times(1)).savePicture(any());
+    }
+
+    @Test
+    void unauthenticatedUserShouldReceive401WhenUploadingPicture() throws Exception {
+        when(pictureService.savePicture(any())).thenReturn("uploaded.png");
+
+        mockMvc.perform(multipart("/pic/upload")
+                        .file(buildDummyFileForUpload()))
+                .andExpect(status().isUnauthorized());
+
+        verify(pictureService, never()).savePicture(any());
+    }
+
 }

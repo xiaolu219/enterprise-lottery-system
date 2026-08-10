@@ -21,7 +21,8 @@ public class AppConfig implements WebMvcConfigurer {
             "/**/*.html",
             "/css/**",
             "/js/**",
-            "/pic/**",
+            "/pic/*.png",
+            "/pic/*.svg",
             "/*.jpg",
             "/*.png",
             "/favicon.ico",
@@ -39,7 +40,7 @@ public class AppConfig implements WebMvcConfigurer {
                 .order(0);
 
         registry.addInterceptor(adminInterceptor)
-                .addPathPatterns("/activity/create", "/draw-prize", "/prize/create")
+                .addPathPatterns("/activity/create", "/draw-prize", "/prize/create", "/pic/upload")
                 .order(1);
     }
 }
