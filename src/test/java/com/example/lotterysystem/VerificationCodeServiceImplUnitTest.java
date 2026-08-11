@@ -3,7 +3,6 @@ package com.example.lotterysystem;
 import com.example.lotterysystem.common.exception.ServiceException;
 import com.example.lotterysystem.common.utils.MailUtil;
 import com.example.lotterysystem.common.utils.RedisUtil;
-import com.example.lotterysystem.common.utils.SMSUtil;
 import com.example.lotterysystem.service.impl.VerificationCodeServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,9 +25,6 @@ class VerificationCodeServiceImplUnitTest {
 
     private static final String REDIS_KEY =
             "VERIFICATION_CODE_" + PHONE;
-
-    @Mock
-    private SMSUtil smsUtil;
 
     @Mock
     private RedisUtil redisUtil;

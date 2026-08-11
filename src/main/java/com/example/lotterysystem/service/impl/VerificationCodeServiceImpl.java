@@ -21,8 +21,7 @@ public class VerificationCodeServiceImpl implements VerificationCodeService {
     private static final String VERIFICATION_CODE_PREFIX = "VERIFICATION_CODE_";
     private static final Long VERIFICATION_CODE_TIMEOUT = 60L;
 
-    @Autowired
-    private SMSUtil smsUtil;
+
     @Autowired
     private RedisUtil redisUtil;
     @Autowired

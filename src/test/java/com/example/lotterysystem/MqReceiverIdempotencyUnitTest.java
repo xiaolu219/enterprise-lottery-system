@@ -134,7 +134,7 @@ class MqReceiverIdempotencyUnitTest {
         verify(drawPrizeService, times(1))
                 .saveWinnerRecords(any());
 
-        verify(taskExecutor, times(2))
+        verify(taskExecutor, times(1))
                 .execute(any(Runnable.class));
     }
 
@@ -159,7 +159,7 @@ class MqReceiverIdempotencyUnitTest {
         verify(drawPrizeService, times(1))
                 .saveWinnerRecords(any());
 
-        verify(taskExecutor, times(2))
+        verify(taskExecutor, times(1))
                 .execute(any(Runnable.class));
     }
 

@@ -142,7 +142,7 @@ class MqReceiverUnitTest {
                         )
                 );
 
-        verify(taskExecutor, times(2))
+        verify(taskExecutor, times(1))
                 .execute(any(Runnable.class));
     }
 

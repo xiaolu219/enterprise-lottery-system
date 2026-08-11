@@ -5,7 +5,7 @@ import com.example.lotterysystem.common.exception.ServiceException;
 import com.example.lotterysystem.common.utils.JacksonUtil;
 import com.example.lotterysystem.common.utils.RedisUtil;
 import com.example.lotterysystem.common.utils.MailUtil;
-import com.example.lotterysystem.common.utils.SMSUtil;
+
 import com.example.lotterysystem.controller.param.DrawPrizeParam;
 import com.example.lotterysystem.dao.dataobject.ActivityPrizeDO;
 import com.example.lotterysystem.dao.dataobject.WinningRecordDO;
@@ -28,7 +28,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
-import java.util.HashMap;
+
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -58,8 +58,7 @@ public class MqReceiver {
     private ThreadPoolTaskExecutor threadPoolTaskExecutor;
     @Autowired
     private MailUtil mailUtil;
-    @Autowired
-    private SMSUtil smsUtil;
+
     @Autowired
     private ActivityPrizeMapper activityPrizeMapper;
     @Autowired
@@ -307,10 +306,8 @@ public class MqReceiver {
     private void syncExecute(List<WinningRecordDO> winningRecordDOList) {
         // 通过线程池 threadPoolTaskExecutor
         // 扩展：加入策略模式或者其他设计模式来完成后续的异步操作
-        // 短信通知
-        threadPoolTaskExecutor.execute(()->sendMessage(winningRecordDOList));
         // 邮件通知
-        threadPoolTaskExecutor.execute(()->sendMail(winningRecordDOList));
+        threadPoolTaskExecutor.execute(() -> sendMail(winningRecordDOList));
     }
 
     /**
@@ -335,30 +332,7 @@ public class MqReceiver {
         }
     }
 
-    /**
-     * 发短信
-     *
-     * @param winningRecordDOList
-     */
-    private void sendMessage(List<WinningRecordDO> winningRecordDOList) {
-        if (CollectionUtils.isEmpty(winningRecordDOList)) {
-            logger.info("中奖列表为空，不用发短信！");
-            return;
-        }
-        for (WinningRecordDO winningRecordDO : winningRecordDOList) {
-            Map<String, String> map = new HashMap<>();
-            map.put("name", winningRecordDO.getWinnerName());
-            map.put("activityName", winningRecordDO.getActivityName());
-            map.put("prizeTiers", ActivityPrizeTiersEnum.forName(winningRecordDO.getPrizeTier()).getMessage());
-            map.put("prizeName", winningRecordDO.getPrizeName());
-            map.put("winningTime", DateUtil.formatTime(winningRecordDO.getWinningTime()));
-            smsUtil.sendMessage("SMS_465985911",
-                    winningRecordDO.getWinnerPhoneNumber().getValue(),
-                    JacksonUtil.writeValueAsString(map));
-        }
-    }
-
-    /**
+/**
      * 状态扭转
      *
      * @param param
