@@ -45,3 +45,7 @@ src/main/resources/application-prod.properties
 *.zip
 *.tar.gz
 /target/
+
+# Benchmark generated artifacts
+benchmark/results/**
+benchmark/generated/*.generated.sql
