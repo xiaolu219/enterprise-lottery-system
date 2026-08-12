@@ -53,16 +53,14 @@ public class PrizeController {
     @RequestMapping("/prize/create")
     public CommonResult<Long> createPrize(@Valid @RequestPart("param") CreatePrizeParam param,
                                           @RequestPart("prizePic") MultipartFile picFile) {
-        logger.info("createPrize CreatePrizeParam:{}",
-                JacksonUtil.writeValueAsString(param));
+        logger.info("接收到创建奖品请求");
         return CommonResult.success(
                 prizeService.createPrize(param, picFile));
     }
 
     @RequestMapping("/prize/find-list")
     public CommonResult<FindPrizeListResult> findPrizeList(PageParam param) {
-        logger.info("findPrizeList PageParam:{}",
-                JacksonUtil.writeValueAsString(param));
+        logger.info("接收到奖品列表查询请求");
         PageListDTO<PrizeDTO> pageListDTO = prizeService.findPrizeList(param);
         return CommonResult.success(convertToFindPrizeListResult(pageListDTO));
 

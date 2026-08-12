@@ -20,4 +20,15 @@ public interface VerificationCodeService {
      */
     String getVerificationCode(String phoneNumber);
 
+    /**
+     * 原子校验并消费验证码。
+     *
+     * @param phoneNumber     手机号
+     * @param verificationCode 用户提交的验证码
+     * @return 验证成功并删除缓存时返回 true
+     */
+    boolean verifyAndConsumeVerificationCode(
+            String phoneNumber,
+            String verificationCode);
+
 }

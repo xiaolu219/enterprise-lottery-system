@@ -5,11 +5,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -19,6 +21,19 @@ import java.util.concurrent.TimeUnit;
 public class RedisUtil {
 
     private static final Logger logger = LoggerFactory.getLogger(RedisUtil.class);
+
+    /**
+     * 仅当缓存值与期望值相同时才删除。
+     * 比较和删除在 Redis Lua 脚本中原子完成。
+     */
+    private static final DefaultRedisScript<Long>
+            COMPARE_AND_DELETE_SCRIPT =
+            new DefaultRedisScript<>(
+                    "if redis.call('get', KEYS[1]) == ARGV[1] " +
+                            "then return redis.call('del', KEYS[1]) " +
+                            "else return 0 end",
+                    Long.class
+            );
 
 
     /**
@@ -43,7 +58,7 @@ public class RedisUtil {
             stringRedisTemplate.opsForValue().set(key, value);
             return true;
         } catch (Exception e) {
-            logger.error("RedisUtil error, set({}, {})", key, value, e);
+            logger.error("Redis操作失败，key={}", key, e);
             return false;
         }
     }
@@ -61,7 +76,7 @@ public class RedisUtil {
             stringRedisTemplate.opsForValue().set(key, value, time, TimeUnit.SECONDS);
             return true;
         } catch (Exception e) {
-            logger.error("RedisUtil error, set({}, {}, {})", key, value, time, e);
+            logger.error("Redis操作失败，key={}", key, e);
             return false;
         }
     }
@@ -113,6 +128,40 @@ public class RedisUtil {
      * @param key
      * @return
      */
+    /**
+     * 原子校验缓存值并删除。
+     *
+     * @param key           Redis key
+     * @param expectedValue 期望值
+     * @return 值匹配且成功删除时返回 true
+     */
+    public boolean compareAndDelete(
+            String key,
+            String expectedValue) {
+
+        if (!StringUtils.hasText(key)
+                || !StringUtils.hasText(expectedValue)) {
+            return false;
+        }
+
+        try {
+            Long result = stringRedisTemplate.execute(
+                    COMPARE_AND_DELETE_SCRIPT,
+                    Collections.singletonList(key),
+                    expectedValue
+            );
+
+            return Long.valueOf(1L).equals(result);
+        } catch (Exception e) {
+            logger.error(
+                    "RedisUtil error, compareAndDelete({})",
+                    key,
+                    e
+            );
+            return false;
+        }
+    }
+
     public boolean hasKey(String key) {
         try {
             return StringUtils.hasText(key)
@@ -158,6 +207,61 @@ public class RedisUtil {
         }
     }
 
+
+    /**
+     * 原子写入，仅当 key 不存在时成功。
+     * 用于业务幂等控制。
+     *
+     * @param key key
+     * @param value value
+     * @param time 过期时间，单位秒
+     * @return true：获得处理权；false：key 已存在
+     */
+    public boolean setIfAbsent(
+            String key,
+            String value,
+            long time) {
+
+        if (!StringUtils.hasText(key)
+                || !StringUtils.hasText(value)
+                || time <= 0) {
+            throw new IllegalArgumentException(
+                    "Redis SET NX 参数无效"
+            );
+        }
+
+        try {
+            Boolean success =
+                    stringRedisTemplate
+                            .opsForValue()
+                            .setIfAbsent(
+                                    key,
+                                    value,
+                                    time,
+                                    TimeUnit.SECONDS
+                            );
+
+            return Boolean.TRUE.equals(success);
+
+        } catch (Exception e) {
+            logger.error(
+                    "RedisUtil error, setIfAbsent({}, {} seconds)",
+                    key,
+                    time,
+                    e
+            );
+
+            /*
+             * 幂等服务异常时不能返回 false。
+             * false 会被误认为重复消息并直接确认，造成消息丢失。
+             * 抛出异常才能触发 RabbitMQ 重试。
+             */
+            throw new IllegalStateException(
+                    "Redis SET NX 执行失败",
+                    e
+            );
+        }
+    }
 }
 /**
  * 1. 核心功能拆解

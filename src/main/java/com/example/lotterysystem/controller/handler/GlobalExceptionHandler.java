@@ -6,8 +6,10 @@ import com.example.lotterysystem.common.exception.ServiceException;
 import com.example.lotterysystem.common.pojo.CommonResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 
 /**
@@ -39,6 +41,20 @@ public class GlobalExceptionHandler {
         return CommonResult.error(
                 GlobalErrorCodeConstants.INTERNAL_SERVER_ERROR.getCode(),
                 msg);
+    }
+
+    @ExceptionHandler(value = ResponseStatusException.class)
+    public ResponseEntity<CommonResult<?>> responseStatusException(
+            ResponseStatusException e) {
+
+        logger.warn("ResponseStatusException: status={}, reason={}",
+                e.getStatusCode(), e.getReason());
+
+        return ResponseEntity
+                .status(e.getStatusCode())
+                .body(CommonResult.error(
+                        e.getStatusCode().value(),
+                        e.getReason() != null ? e.getReason() : ""));
     }
 
     @ExceptionHandler(value = Exception.class)

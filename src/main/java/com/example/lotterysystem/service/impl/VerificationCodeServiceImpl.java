@@ -21,8 +21,7 @@ public class VerificationCodeServiceImpl implements VerificationCodeService {
     private static final String VERIFICATION_CODE_PREFIX = "VERIFICATION_CODE_";
     private static final Long VERIFICATION_CODE_TIMEOUT = 60L;
 
-    @Autowired
-    private SMSUtil smsUtil;
+
     @Autowired
     private RedisUtil redisUtil;
     @Autowired
@@ -40,14 +39,12 @@ public class VerificationCodeServiceImpl implements VerificationCodeService {
 
         // 1. 控制台输出（保留，方便服务器日志查看）
         logger.info("========== 验证码发送 ==========");
-        logger.info("接收手机号：{}", phoneNumber);
-        logger.info("验证码：{}", code);
+        logger.info("开始处理验证码发送请求");
         logger.info("有效期：{}秒", VERIFICATION_CODE_TIMEOUT);
         logger.info("================================");
 
-        // 2. 发送邮件到QQ邮箱（标题包含验证码前两位，方便查找）
+        // 2. 发送验证码邮件
         try {
-            String shortCode = code.substring(0, 2); // 取前两位用于标题
 
             // 新代码：标题只显示“抽奖系统验证码+手机号”
             String emailContent = buildEmailContent(phoneNumber, code);
@@ -60,7 +57,7 @@ public class VerificationCodeServiceImpl implements VerificationCodeService {
             );
 
             if (sendSuccess) {
-                logger.info("验证码邮件已发送，QQ邮箱标题：{}", emailSubject);
+                logger.info("验证码邮件发送成功");
             } else {
                 logger.warn("验证码邮件发送失败");
             }
@@ -111,5 +108,27 @@ public class VerificationCodeServiceImpl implements VerificationCodeService {
         }
 
         return redisUtil.get(VERIFICATION_CODE_PREFIX + phoneNumber);
+    }
+
+    @Override
+    public boolean verifyAndConsumeVerificationCode(
+            String phoneNumber,
+            String verificationCode) {
+
+        if (!RegexUtil.checkMobile(phoneNumber)) {
+            throw new ServiceException(
+                    ServiceErrorCodeConstants.PHONE_NUMBER_ERROR
+            );
+        }
+
+        if (!org.springframework.util.StringUtils.hasText(
+                verificationCode)) {
+            return false;
+        }
+
+        return redisUtil.compareAndDelete(
+                VERIFICATION_CODE_PREFIX + phoneNumber,
+                verificationCode
+        );
     }
 }

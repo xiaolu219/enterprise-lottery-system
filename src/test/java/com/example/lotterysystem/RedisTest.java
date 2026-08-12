@@ -7,6 +7,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+@org.junit.jupiter.api.Disabled(
+        "Legacy integration test; requires external infrastructure"
+)
 @SpringBootTest
 public class RedisTest {
 

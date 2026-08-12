@@ -54,16 +54,31 @@ public class ActivityStatusManagerImpl implements ActivityStatusManager {
     }
 
     @Override
-    public void rollbackHandlerEvent(ConvertActivityStatusDTO convertActivityStatusDTO) {
-        // operatorMap：活动、奖品、人员
-        // 活动是否需要回滚？？ 绝对需要，
-        // 原因：奖品都恢复成INIT，那么这个活动下的奖品绝对没抽完
+    @Transactional(rollbackFor = Exception.class)
+    public void rollbackHandlerEvent(
+            ConvertActivityStatusDTO convertActivityStatusDTO) {
+
         for (AbstractActivityOperator operator : operatorMap.values()) {
-            operator.convert(convertActivityStatusDTO);
+
+            boolean success =
+                    operator.convert(convertActivityStatusDTO);
+
+            if (!success) {
+                logger.error(
+                        "{}状态回滚失败！",
+                        operator.getClass().getName()
+                );
+
+                throw new ServiceException(
+                        ServiceErrorCodeConstants
+                                .ACTIVITY_STATUS_CONVERT_ERROR
+                );
+            }
         }
 
-        // 缓存更新
-        activityService.cacheActivity(convertActivityStatusDTO.getActivityId());
+        activityService.cacheActivity(
+                convertActivityStatusDTO.getActivityId()
+        );
     }
 
     /**

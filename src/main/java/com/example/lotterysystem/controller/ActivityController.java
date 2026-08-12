@@ -48,16 +48,14 @@ public class ActivityController {
     @RequestMapping("/activity/create")
     public CommonResult<CreateActivityResult> createActivity(
             @Validated @RequestBody CreateActivityParam param) {
-        logger.info("createActivity CreateActivityParam:{}",
-                JacksonUtil.writeValueAsString(param));
+        logger.info("接收到创建活动请求");
         return CommonResult.success(
                 convertToCreateActivityResult(activityService.createActivity(param)));
     }
 
     @RequestMapping("/activity/find-list")
     public CommonResult<FindActivityListResult> findActivityList(PageParam param) {
-        logger.info("findActivityList PageParam:{}",
-                JacksonUtil.writeValueAsString(param));
+        logger.info("接收到活动列表查询请求");
         return CommonResult.success(
                 convertToFindActivityListResult(
                         activityService.findActivityList(param)));

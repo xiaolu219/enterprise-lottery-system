@@ -3,12 +3,14 @@ package com.example.lotterysystem.service.mq;
 import cn.hutool.core.date.DateUtil;
 import com.example.lotterysystem.common.exception.ServiceException;
 import com.example.lotterysystem.common.utils.JacksonUtil;
+import com.example.lotterysystem.common.utils.RedisUtil;
 import com.example.lotterysystem.common.utils.MailUtil;
-import com.example.lotterysystem.common.utils.SMSUtil;
+
 import com.example.lotterysystem.controller.param.DrawPrizeParam;
 import com.example.lotterysystem.dao.dataobject.ActivityPrizeDO;
 import com.example.lotterysystem.dao.dataobject.WinningRecordDO;
 import com.example.lotterysystem.dao.mapper.ActivityPrizeMapper;
+import com.example.lotterysystem.dao.mapper.FailedMessageMapper;
 import com.example.lotterysystem.dao.mapper.WinningRecordMapper;
 import com.example.lotterysystem.service.DrawPrizeService;
 import com.example.lotterysystem.service.activitystatus.ActivityStatusManager;
@@ -26,7 +28,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
-import java.util.HashMap;
+
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -40,7 +42,14 @@ import static com.example.lotterysystem.common.config.DirectRabbitConfig.QUEUE_N
 @RabbitListener(queues = QUEUE_NAME)
 public class MqReceiver {
 
-    private static final Logger logger = LoggerFactory.getLogger(MqReceiver.class);
+    private static final Logger logger =
+            LoggerFactory.getLogger(MqReceiver.class);
+
+    private static final String DRAW_IDEMPOTENCY_PREFIX =
+            "LOTTERY_DRAW_";
+
+    private static final long DRAW_IDEMPOTENCY_TIMEOUT =
+            60L * 60 * 24 * 7;
     @Autowired
     private DrawPrizeService drawPrizeService;
     @Autowired
@@ -49,88 +58,187 @@ public class MqReceiver {
     private ThreadPoolTaskExecutor threadPoolTaskExecutor;
     @Autowired
     private MailUtil mailUtil;
-    @Autowired
-    private SMSUtil smsUtil;
+
     @Autowired
     private ActivityPrizeMapper activityPrizeMapper;
     @Autowired
     private WinningRecordMapper winningRecordMapper;
 
+    @Autowired
+    private FailedMessageMapper failedMessageMapper;
+    @Autowired
+    private RedisUtil redisUtil;
+
     @RabbitHandler
-    public void process(Map<String, String> message) throws Exception {
-        // 成功接收到队列中的消息
-        logger.info("MQ成功接收到消息，message:{}",
-                JacksonUtil.writeValueAsString(message));
-        String paramString = message.get("messageData");
-        DrawPrizeParam param = JacksonUtil.readValue(paramString, DrawPrizeParam.class);
-        // 处理抽奖的流程
+    public void process(
+            Map<String, String> message)
+            throws Exception {
+
+        logger.info(
+                "MQ接收到抽奖消息，messageId={}",
+                message.get("messageId")
+        );
+
+        String paramString =
+                message.get("messageData");
+
+        DrawPrizeParam param =
+                JacksonUtil.readValue(
+                        paramString,
+                        DrawPrizeParam.class
+                );
+
+        String messageId =
+                message.get("messageId");
+
+        if (messageId == null
+                || messageId.isBlank()) {
+            messageId = "legacy";
+        }
+
+        String idempotencyKey =
+                DRAW_IDEMPOTENCY_PREFIX
+                        + param.getActivityId()
+                        + "_"
+                        + param.getPrizeId();
+
+        /*
+         * SET NX 是原子操作。
+         * 同一活动、同一奖品仅允许一个消费者取得处理权。
+         */
+        boolean acquired =
+                redisUtil.setIfAbsent(
+                        idempotencyKey,
+                        messageId,
+                        DRAW_IDEMPOTENCY_TIMEOUT
+                );
+
+        if (!acquired) {
+            logger.info(
+                    "忽略重复抽奖消息，messageId={}, key={}",
+                    messageId,
+                    idempotencyKey
+            );
+            return;
+        }
 
         try {
+            if (!drawPrizeService
+                    .checkDrawPrizeParam(param)) {
 
-            // 校验抽奖请求是否有效
-            // 1、有可能前端发起两个一样的抽奖请求，对于param来说也是一样的两个请求
-            // 2、param：最后一个奖项-》
-            //      处理param1：活动完成、奖品完成
-            //      处理param2: 回滚活动、奖品状态
-            if (!drawPrizeService.checkDrawPrizeParam(param)) {
+                /*
+                 * 参数当前无效不代表业务永远不能执行。
+                 * 释放幂等键，允许后续合法请求重新处理。
+                 */
+                redisUtil.del(idempotencyKey);
                 return;
             }
 
-            // 状态扭转处理（重要！！ 设计模式）
             statusConvert(param);
 
-            // 保存中奖者名单
             List<WinningRecordDO> winningRecordDOList =
-                    drawPrizeService.saveWinnerRecords(param);
+                    drawPrizeService
+                            .saveWinnerRecords(param);
 
-            // 通知中奖者（邮箱、短信）
-            // 抽奖之后的后续流程，异步（并发）处理
             syncExecute(winningRecordDOList);
 
+            markFailedMessageSucceeded(messageId);
+
         } catch (ServiceException e) {
-            logger.error("处理 MQ 消息异常！{}:{}", e.getCode(), e.getMessage(), e);
-            // 需要保证事务一致性（回滚）
-            rollback(param);
-            // 抛出异常: 消息重试（解决异常：代码bug、网络问题、服务问题）
+            logger.error(
+                    "处理 MQ 消息异常！{}:{}",
+                    e.getCode(),
+                    e.getMessage(),
+                    e
+            );
+
+            try {
+                rollback(param);
+            } catch (Exception rollbackException) {
+                logger.error(
+                        "MQ业务补偿失败，messageId={}",
+                        messageId,
+                        rollbackException
+                );
+
+                e.addSuppressed(rollbackException);
+            } finally {
+                /*
+                 * 业务失败后释放处理权，
+                 * 允许 RabbitMQ 重投消息重新执行。
+                 */
+                redisUtil.del(idempotencyKey);
+            }
+
             throw e;
 
         } catch (Exception e) {
-            logger.error("处理 MQ 消息异常！", e);
-            // 需要保证事务一致性（回滚）
-            rollback(param);
-            // 抛出异常
+            logger.error(
+                    "处理 MQ 消息异常！",
+                    e
+            );
+
+            try {
+                rollback(param);
+            } catch (Exception rollbackException) {
+                logger.error(
+                        "MQ业务补偿失败，messageId={}",
+                        messageId,
+                        rollbackException
+                );
+
+                e.addSuppressed(rollbackException);
+            } finally {
+                redisUtil.del(idempotencyKey);
+            }
+
             throw e;
         }
-
     }
 
+    /**
+     * 重试消息只有在抽奖业务真正完成后，
+     * 才能标记为成功。
+     *
+     * 普通消息在 failed_message 表中不存在，
+     * 更新结果为0，不影响正常业务。
+     */
+    private void markFailedMessageSucceeded(
+            String messageId) {
+
+        if (failedMessageMapper == null
+                || messageId == null
+                || messageId.isBlank()) {
+            return;
+        }
+
+        int updated =
+                failedMessageMapper
+                        .markSucceeded(messageId);
+
+        if (updated > 0) {
+            logger.info(
+                    "死信重试业务处理成功，messageId={}",
+                    messageId
+            );
+        }
+    }
     /**
      * 处理抽奖异常的回滚行为：恢复处理请求之前的库表状态
      *
      * @param param
      */
     private void rollback(DrawPrizeParam param) {
-
-        // 1、回滚状态：活动、奖品、人员
-        // 状态是否需要回滚
-        if (!statusNeedRollback(param)) {
-            // 不需要：return
-            return;
+        // 状态补偿和中奖记录补偿相互独立。
+        // 不能因为状态无需回滚，就跳过中奖记录清理。
+        if (statusNeedRollback(param)) {
+            rollbackStatus(param);
         }
-        // 需要回滚: 回滚
-        rollbackStatus(param);
 
-        // 2、回滚中奖者名单
-        // 是否需要回滚
-        if (!winnerNeedRollback(param)) {
-            // 不需要：return
-            return;
+        if (winnerNeedRollback(param)) {
+            rollbackWinner(param);
         }
-        // 需要: 回滚
-        rollbackWinner(param);
-
     }
-
     /**
      * 回滚中奖记录：删除奖品下的中奖者
      *
@@ -169,19 +277,27 @@ public class MqReceiver {
     }
 
     private boolean statusNeedRollback(DrawPrizeParam param) {
-        // 判断活动+奖品+人员表相关状态是否已经扭转（正常思路）
-        // 扭转状态时，保证了事务一致性，要么都扭转了，要么都没扭转（不包含活动）：
-        // 因此，只用判断人员/奖品是否扭转过，就能判断出状态是否全部扭转
-        // 不能判断活动是否已经扭转
-        // 结论：判断奖品状态是否扭转，就能判断出全部状态是否扭转
         ActivityPrizeDO activityPrizeDO =
-                activityPrizeMapper.selectByAPId(param.getActivityId(), param.getPrizeId());
-        // 已经扭转了，需要回滚
-        return activityPrizeDO.getStatus()
-                .equalsIgnoreCase(ActivityPrizeStatusEnum.COMPLETED.name());
+                activityPrizeMapper.selectByAPId(
+                        param.getActivityId(),
+                        param.getPrizeId()
+                );
 
+        if (activityPrizeDO == null) {
+            logger.warn(
+                    "判断状态补偿时未找到活动奖品关系，activityId={}, prizeId={}",
+                    param.getActivityId(),
+                    param.getPrizeId()
+            );
+            return false;
+        }
+
+        return ActivityPrizeStatusEnum.COMPLETED
+                .name()
+                .equalsIgnoreCase(
+                        activityPrizeDO.getStatus()
+                );
     }
-
     /**
      * 并发处理抽奖后续流程
      *
@@ -190,10 +306,8 @@ public class MqReceiver {
     private void syncExecute(List<WinningRecordDO> winningRecordDOList) {
         // 通过线程池 threadPoolTaskExecutor
         // 扩展：加入策略模式或者其他设计模式来完成后续的异步操作
-        // 短信通知
-        threadPoolTaskExecutor.execute(()->sendMessage(winningRecordDOList));
         // 邮件通知
-        threadPoolTaskExecutor.execute(()->sendMail(winningRecordDOList));
+        threadPoolTaskExecutor.execute(() -> sendMail(winningRecordDOList));
     }
 
     /**
@@ -218,30 +332,7 @@ public class MqReceiver {
         }
     }
 
-    /**
-     * 发短信
-     *
-     * @param winningRecordDOList
-     */
-    private void sendMessage(List<WinningRecordDO> winningRecordDOList) {
-        if (CollectionUtils.isEmpty(winningRecordDOList)) {
-            logger.info("中奖列表为空，不用发短信！");
-            return;
-        }
-        for (WinningRecordDO winningRecordDO : winningRecordDOList) {
-            Map<String, String> map = new HashMap<>();
-            map.put("name", winningRecordDO.getWinnerName());
-            map.put("activityName", winningRecordDO.getActivityName());
-            map.put("prizeTiers", ActivityPrizeTiersEnum.forName(winningRecordDO.getPrizeTier()).getMessage());
-            map.put("prizeName", winningRecordDO.getPrizeName());
-            map.put("winningTime", DateUtil.formatTime(winningRecordDO.getWinningTime()));
-            smsUtil.sendMessage("SMS_465985911",
-                    winningRecordDO.getWinnerPhoneNumber().getValue(),
-                    JacksonUtil.writeValueAsString(map));
-        }
-    }
-
-    /**
+/**
      * 状态扭转
      *
      * @param param

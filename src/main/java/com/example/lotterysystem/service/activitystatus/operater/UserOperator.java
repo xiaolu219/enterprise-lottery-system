@@ -41,12 +41,13 @@ public class UserOperator extends AbstractActivityOperator {
         }
 
         for (ActivityUserDO auDO : activityUserDOList) {
-            if (auDO.getStatus()
-                    .equalsIgnoreCase(targetUserStatus.name())) {
-                return false;
+            if (!targetUserStatus.name()
+                    .equalsIgnoreCase(auDO.getStatus())) {
+                return true;
             }
         }
-        return true;
+
+        return false;
     }
 
     @Override
