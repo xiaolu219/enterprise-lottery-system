@@ -24,6 +24,7 @@ public interface ServiceErrorCodeConstants {
     ErrorCode LOGIN_NOT_EXIST = new ErrorCode(109, "系统不支持该登录方式");
     ErrorCode USER_INFO_IS_EMPTY = new ErrorCode(110, "该用户不存在，请先进行注册");
     ErrorCode VERIFICATION_CODE_ERROR = new ErrorCode(111, "验证码错误或已过期，请重新获取并输入");
+    ErrorCode USER_NAME_USED = new ErrorCode(112, "该用户名已被注册，请更换用户名或直接登录");
 
 
     // ------ 奖品模块错误码 --------

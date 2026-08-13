@@ -178,7 +178,8 @@ public class UserServiceImpl implements UserService {
             // 根据手机号查询用户表
             userDO = userMapper.selectByPhoneNumber(new Encrypt(loginParam.getLoginName()));
         } else {
-            throw new ServiceException(ServiceErrorCodeConstants.LOGIN_NOT_EXIST);
+            // 用户名登录
+            userDO = userMapper.selectByUserName(loginParam.getLoginName());
         }
 
         // 校验登录信息
@@ -247,6 +248,11 @@ public class UserServiceImpl implements UserService {
         if (checkPhoneNumberUsed(param.getPhoneNumber())) {
             throw new ServiceException(ServiceErrorCodeConstants.PHONE_NUMBER_USED);
         }
+
+        // 校验用户名是否被使用
+        if (checkUserNameUsed(param.getName())) {
+            throw new ServiceException(ServiceErrorCodeConstants.USER_NAME_USED);
+        }
     }
 
     /**
@@ -269,6 +275,17 @@ public class UserServiceImpl implements UserService {
      */
     private boolean checkMailUsed(String mail) {
         int count = userMapper.countByMail(mail);
+        return count > 0;
+    }
+
+    /**
+     * 校验用户名是否被使用
+     *
+     * @param userName
+     * @return
+     */
+    private boolean checkUserNameUsed(String userName) {
+        int count = userMapper.countByUserName(userName);
         return count > 0;
     }
 }

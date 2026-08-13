@@ -1,5 +1,5 @@
 package com.example.lotterysystem;
-
+import com.example.lotterysystem.dao.mapper.UserMapper;
 import com.example.lotterysystem.common.utils.MailUtil;
 import com.example.lotterysystem.common.utils.RedisUtil;
 import com.example.lotterysystem.common.utils.SMSUtil;
@@ -82,6 +82,9 @@ class VerificationCodeServiceRedisIT {
 
     @MockBean
     private MailUtil mailUtil;
+
+    @MockBean
+    private UserMapper userMapper;
 
     @Autowired
     private VerificationCodeServiceImpl

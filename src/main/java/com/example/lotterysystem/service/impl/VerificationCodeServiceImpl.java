@@ -2,7 +2,13 @@ package com.example.lotterysystem.service.impl;
 
 import com.example.lotterysystem.common.errorcode.ServiceErrorCodeConstants;
 import com.example.lotterysystem.common.exception.ServiceException;
-import com.example.lotterysystem.common.utils.*;
+import com.example.lotterysystem.common.utils.CaptchaUtil;
+import com.example.lotterysystem.common.utils.MailUtil;
+import com.example.lotterysystem.common.utils.RedisUtil;
+import com.example.lotterysystem.common.utils.RegexUtil;
+import com.example.lotterysystem.dao.dataobject.Encrypt;
+import com.example.lotterysystem.dao.dataobject.UserDO;
+import com.example.lotterysystem.dao.mapper.UserMapper;
 import com.example.lotterysystem.service.VerificationCodeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,32 +32,52 @@ public class VerificationCodeServiceImpl implements VerificationCodeService {
     private RedisUtil redisUtil;
     @Autowired
     private MailUtil mailUtil;  // 注入邮件工具类
+    @Autowired
+    private UserMapper userMapper;
+
 
     @Override
     public void sendVerificationCode(String phoneNumber) {
-        // 校验手机号
+
+        // 1. 校验手机号格式
         if (!RegexUtil.checkMobile(phoneNumber)) {
-            throw new ServiceException(ServiceErrorCodeConstants.PHONE_NUMBER_ERROR);
+            throw new ServiceException(
+                    ServiceErrorCodeConstants.PHONE_NUMBER_ERROR
+            );
         }
 
-        // 生成随机验证码
+        // 2. 根据手机号查询用户
+        UserDO userDO = userMapper.selectByPhoneNumber(
+                new Encrypt(phoneNumber)
+        );
+
+        if (userDO == null) {
+            throw new ServiceException(
+                    ServiceErrorCodeConstants.USER_INFO_IS_EMPTY
+            );
+        }
+
+        // 3. 获取该用户注册时填写的邮箱
+        String recipientEmail = userDO.getEmail();
+
+        // 4. 生成随机验证码
         String code = CaptchaUtil.getCaptcha(4);
 
-        // 1. 控制台输出（保留，方便服务器日志查看）
         logger.info("========== 验证码发送 ==========");
         logger.info("开始处理验证码发送请求");
         logger.info("有效期：{}秒", VERIFICATION_CODE_TIMEOUT);
         logger.info("================================");
 
-        // 2. 发送验证码邮件
+        // 5. 将验证码发送到该用户的注册邮箱
         try {
+            String emailContent =
+                    buildEmailContent(phoneNumber, code);
 
-            // 新代码：标题只显示“抽奖系统验证码+手机号”
-            String emailContent = buildEmailContent(phoneNumber, code);
-            String emailSubject = "抽奖系统验证码" + phoneNumber;
+            String emailSubject =
+                    "抽奖系统登录验证码";
 
             boolean sendSuccess = mailUtil.sendHtmlMail(
-                    "2195188215@qq.com",  // 你的QQ邮箱
+                    recipientEmail,
                     emailSubject,
                     emailContent
             );
@@ -61,13 +87,17 @@ public class VerificationCodeServiceImpl implements VerificationCodeService {
             } else {
                 logger.warn("验证码邮件发送失败");
             }
+
         } catch (Exception e) {
             logger.error("发送验证码邮件时发生异常", e);
-            // 邮件发送失败不影响主流程，继续执行
         }
 
-        // 3. 缓存验证码到Redis
-        redisUtil.set(VERIFICATION_CODE_PREFIX + phoneNumber, code, VERIFICATION_CODE_TIMEOUT);
+        // 6. 验证码写入 Redis，60 秒有效
+        redisUtil.set(
+                VERIFICATION_CODE_PREFIX + phoneNumber,
+                code,
+                VERIFICATION_CODE_TIMEOUT
+        );
     }
 
     /**

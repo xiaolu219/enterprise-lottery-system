@@ -24,6 +24,9 @@ public interface UserMapper {
     @Select("select count(*) from user where phone_number = #{phoneNumber}")
     int countByPhone(@Param("phoneNumber") Encrypt phoneNumber);
 
+    @Select("select count(*) from user where user_name = #{userName}")
+    int countByUserName(@Param("userName") String userName);
+
     @Insert("insert into user (user_name, email, phone_number, password, identity)" +
             " values (#{userName}, #{email}, #{phoneNumber}, #{password}, #{identity})")
     @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "id")
@@ -34,6 +37,9 @@ public interface UserMapper {
 
     @Select("select * from user where phone_number = #{phoneNumber}")
     UserDO selectByPhoneNumber(@Param("phoneNumber") Encrypt phoneNumber);
+
+    @Select("select * from user where user_name = #{userName}")
+    UserDO selectByUserName(@Param("userName") String userName);
 
     @Select("<script>" +
             " select * from user" +
