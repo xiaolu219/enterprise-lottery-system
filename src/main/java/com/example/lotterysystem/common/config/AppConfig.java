@@ -21,6 +21,7 @@ public class AppConfig implements WebMvcConfigurer {
             "/**/*.html",
             "/css/**",
             "/js/**",
+            "/vendor/**",
             "/pic/*.png",
             "/pic/*.svg",
             "/*.jpg",
