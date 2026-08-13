@@ -19,7 +19,7 @@
             <span class="active tab-span" data-form="loginForm">密码登录</span>
             <span class="tab-span" data-form="codeForm">验证码登录</span>
         </div>
-        <form id="loginForm">
+        <form id="loginForm" method="post">
             <div class="form-group">
                 <label for="phoneNumber">用户名 / 邮箱 / 手机号</label>
                 <input class="form-control" type="text" id="phoneNumber"
@@ -36,7 +36,7 @@
                     class="btn btn-primary btn-block login-btn">登录</button>
             <div class="error"></div>
         </form>
-        <form id="codeForm" style="display: none;">
+        <form id="codeForm" method="post" style="display: none;">
             <div class="form-group">
                 <label for="loginMobile">手机号</label>
                 <input class="form-control" type="text" id="loginMobile"
