@@ -32,6 +32,9 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class UserServiceImplPasswordLoginUnitTest {
 
+    private static final String VALID_USERNAME =
+            "test-user";
+
     private static final String VALID_MAIL =
             "test@example.com";
 
@@ -88,21 +91,26 @@ class UserServiceImplPasswordLoginUnitTest {
     }
 
     @Test
-    void passwordLoginShouldRejectUnsupportedLoginName() {
+    void passwordLoginShouldRejectWhenUserNameNotFound() {
         UserPasswordLoginParam param =
                 createLoginParam(
-                        "invalid-login-name",
+                        "non-existent-user",
                         VALID_PASSWORD,
                         null
                 );
+
+        when(userMapper.selectByUserName("non-existent-user"))
+                .thenReturn(null);
 
         assertThrows(
                 ServiceException.class,
                 () -> userService.login(param)
         );
 
+        verify(userMapper)
+                .selectByUserName("non-existent-user");
+
         verifyNoInteractions(
-                userMapper,
                 verificationCodeService
         );
     }
@@ -313,6 +321,131 @@ class UserServiceImplPasswordLoginUnitTest {
                                 )
                         )
                 );
+
+        verifyNoInteractions(
+                verificationCodeService
+        );
+    }
+
+    @Test
+    void passwordLoginShouldLoginByUserNameAndReturnJwt() {
+        UserPasswordLoginParam param =
+                createLoginParam(
+                        VALID_USERNAME,
+                        VALID_PASSWORD,
+                        UserIdentityEnum.NORMAL.name()
+                );
+
+        UserDO user =
+                createUser(
+                        UserIdentityEnum.NORMAL,
+                        VALID_PASSWORD
+                );
+
+        when(userMapper.selectByUserName(VALID_USERNAME))
+                .thenReturn(user);
+
+        UserLoginDTO result =
+                userService.login(param);
+
+        assertNotNull(result);
+        assertNotNull(result.getToken());
+        assertFalse(result.getToken().isBlank());
+
+        assertEquals(
+                UserIdentityEnum.NORMAL,
+                result.getIdentity()
+        );
+
+        Claims claims =
+                JWTUtil.parseJWT(result.getToken());
+
+        assertNotNull(claims);
+
+        assertEquals(
+                String.valueOf(USER_ID),
+                String.valueOf(claims.get("id"))
+        );
+
+        assertEquals(
+                UserIdentityEnum.NORMAL.name(),
+                claims.get("identity")
+        );
+
+        verify(userMapper)
+                .selectByUserName(VALID_USERNAME);
+
+        verify(
+                userMapper,
+                never()
+        ).selectByMail(anyString());
+
+        verify(
+                userMapper,
+                never()
+        ).selectByPhoneNumber(any(Encrypt.class));
+
+        verifyNoInteractions(
+                verificationCodeService
+        );
+    }
+
+    @Test
+    void passwordLoginShouldRejectWrongPasswordByUserName() {
+        UserPasswordLoginParam param =
+                createLoginParam(
+                        VALID_USERNAME,
+                        "wrong123",
+                        null
+                );
+
+        UserDO user =
+                createUser(
+                        UserIdentityEnum.NORMAL,
+                        VALID_PASSWORD
+                );
+
+        when(userMapper.selectByUserName(VALID_USERNAME))
+                .thenReturn(user);
+
+        assertThrows(
+                ServiceException.class,
+                () -> userService.login(param)
+        );
+
+        verify(userMapper)
+                .selectByUserName(VALID_USERNAME);
+
+        verifyNoInteractions(
+                verificationCodeService
+        );
+    }
+
+    @Test
+    void passwordLoginShouldRejectMandatoryIdentityMismatchByUserName() {
+        UserPasswordLoginParam param =
+                createLoginParam(
+                        VALID_USERNAME,
+                        VALID_PASSWORD,
+                        UserIdentityEnum.ADMIN.name()
+                );
+
+        UserDO user =
+                createUser(
+                        UserIdentityEnum.NORMAL,
+                        VALID_PASSWORD
+                );
+
+        when(userMapper.selectByUserName(VALID_USERNAME))
+                .thenReturn(user);
+
+        assertThrows(
+                ServiceException.class,
+                () -> userService.login(param)
+        );
+
+        verify(userMapper)
+                .selectByUserName(VALID_USERNAME);
 
         verifyNoInteractions(
                 verificationCodeService

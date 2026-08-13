@@ -1,5 +1,7 @@
 package com.example.lotterysystem;
-
+import com.example.lotterysystem.dao.dataobject.Encrypt;
+import com.example.lotterysystem.dao.dataobject.UserDO;
+import com.example.lotterysystem.dao.mapper.UserMapper;
 import com.example.lotterysystem.common.exception.ServiceException;
 import com.example.lotterysystem.common.utils.MailUtil;
 import com.example.lotterysystem.common.utils.RedisUtil;
@@ -17,6 +19,9 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class VerificationCodeServiceImplUnitTest {
 
+    private static final String EMAIL =
+            "user@example.com";
+
     private static final String PHONE =
             "13812345678";
 
@@ -31,6 +36,8 @@ class VerificationCodeServiceImplUnitTest {
 
     @Mock
     private MailUtil mailUtil;
+    @Mock
+    private UserMapper userMapper;
 
     @InjectMocks
     private VerificationCodeServiceImpl verificationCodeService;
@@ -141,11 +148,16 @@ class VerificationCodeServiceImplUnitTest {
                         .sendVerificationCode("999")
         );
 
-        verifyNoInteractions(mailUtil, redisUtil);
+        verifyNoInteractions(
+                mailUtil,
+                redisUtil,
+                userMapper
+        );
     }
 
     @Test
     void sendVerificationCodeShouldStoreGeneratedCodeWithExpectedKeyAndTtl() {
+        mockExistingUser();
         verificationCodeService
                 .sendVerificationCode(PHONE);
 
@@ -188,6 +200,7 @@ class VerificationCodeServiceImplUnitTest {
 
     @Test
     void sendVerificationCodeShouldInvokeMailWithExpectedMetadata() {
+        mockExistingUser();
         verificationCodeService
                 .sendVerificationCode(PHONE);
 
@@ -209,20 +222,19 @@ class VerificationCodeServiceImplUnitTest {
 
         // Characterisation: current hardcoded recipient
         assertEquals(
-                "2195188215@qq.com",
+                EMAIL,
                 toCaptor.getValue()
         );
 
         String subject = subjectCaptor.getValue();
 
-        assertTrue(
-                subject.contains("抽奖系统验证码"),
-                "标题应包含'抽奖系统验证码'"
+        assertEquals(
+                "抽奖系统登录验证码",
+                subject
         );
-
         assertTrue(
-                subject.contains(PHONE),
-                "标题应包含手机号"
+                contentCaptor.getValue().contains(PHONE),
+                "邮件正文应包含当前登录手机号"
         );
 
         // Verify the same code was passed to both mail and Redis
@@ -246,6 +258,7 @@ class VerificationCodeServiceImplUnitTest {
 
     @Test
     void sendVerificationCodeShouldStillStoreCodeWhenMailThrowsException() {
+        mockExistingUser();
         when(mailUtil.sendHtmlMail(
                 anyString(),
                 anyString(),
@@ -265,5 +278,35 @@ class VerificationCodeServiceImplUnitTest {
                         anyString(),
                         eq(60L)
                 );
+    }
+
+
+    private void mockExistingUser() {
+        UserDO userDO = new UserDO();
+        userDO.setEmail(EMAIL);
+
+        when(userMapper.selectByPhoneNumber(any(Encrypt.class)))
+                .thenReturn(userDO);
+    }
+
+    @Test
+    void sendVerificationCodeShouldRejectUnknownUser() {
+
+        when(userMapper.selectByPhoneNumber(any(Encrypt.class)))
+                .thenReturn(null);
+
+        assertThrows(
+                ServiceException.class,
+                () -> verificationCodeService
+                        .sendVerificationCode(PHONE)
+        );
+
+        verify(userMapper, times(1))
+                .selectByPhoneNumber(any(Encrypt.class));
+
+        verifyNoInteractions(
+                mailUtil,
+                redisUtil
+        );
     }
 }

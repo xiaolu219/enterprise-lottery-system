@@ -48,14 +48,16 @@
     <h2>填写注册信息</h2>
     <form id="registerForm">
         <div class="form-group">
-            <label for="name">姓名</label>
+            <label for="name">用户名</label>
             <input type="text" class="form-control" id="name"
-                   name="name" placeholder="请输入姓名" required>
+                   name="name" placeholder="请输入用户名" required>
+            <small class="form-text text-muted">用户名将作为登录账号之一，注册后请牢记。</small>
         </div>
         <div class="form-group">
-            <label for="mail">邮箱</label>
+            <label for="mail">邮箱（重要）</label>
             <input type="email" class="form-control" id="mail"
-                   name="mail" placeholder="请输入邮箱" required>
+                   name="mail" placeholder="请输入本人常用邮箱" required>
+            <small class="form-text text-muted">该邮箱将用于接收登录验证码，请确保邮箱真实有效并可以正常接收邮件。</small>
         </div>
         <div class="form-group">
             <label for="phoneNumber">手机号</label>
@@ -99,7 +101,7 @@
             }
         },
         messages: {
-            name: "请输入您的姓名",
+            name: "请输入您的用户名",
             mail: "请输入有效的邮箱地址",
             phoneNumber: "请输入您的手机号",
             password: {
@@ -135,7 +137,7 @@
                                 }, '*'
                             );
                         } else {
-                            alert("注册成功，去登录！");
+                            alert("注册成功！请牢记您填写的注册邮箱，后续登录验证码将发送至该邮箱。");
                             location.assign("blogin.html");
                         }
                     }

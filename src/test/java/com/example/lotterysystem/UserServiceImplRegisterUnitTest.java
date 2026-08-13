@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -157,6 +158,11 @@ class UserServiceImplRegisterUnitTest {
         verify(
                 userMapper,
                 never()
+        ).countByUserName(anyString());
+
+        verify(
+                userMapper,
+                never()
         ).insert(any(UserDO.class));
     }
 
@@ -181,6 +187,45 @@ class UserServiceImplRegisterUnitTest {
 
         verify(userMapper)
                 .countByPhone(any(Encrypt.class));
+
+        verify(
+                userMapper,
+                never()
+        ).countByUserName(anyString());
+
+        verify(
+                userMapper,
+                never()
+        ).insert(any(UserDO.class));
+    }
+
+    @Test
+    void registerShouldRejectUsedUserName() {
+        UserRegisterParam param =
+                createNormalParam();
+
+        when(userMapper.countByMail(VALID_MAIL))
+                .thenReturn(0);
+
+        when(userMapper.countByPhone(any(Encrypt.class)))
+                .thenReturn(0);
+
+        when(userMapper.countByUserName(VALID_NAME))
+                .thenReturn(1);
+
+        assertThrows(
+                ServiceException.class,
+                () -> userService.register(param)
+        );
+
+        verify(userMapper)
+                .countByMail(VALID_MAIL);
+
+        verify(userMapper)
+                .countByPhone(any(Encrypt.class));
+
+        verify(userMapper)
+                .countByUserName(VALID_NAME);
 
         verify(
                 userMapper,
@@ -288,6 +333,9 @@ class UserServiceImplRegisterUnitTest {
                 .thenReturn(0);
 
         when(userMapper.countByPhone(any(Encrypt.class)))
+                .thenReturn(0);
+
+        when(userMapper.countByUserName(VALID_NAME))
                 .thenReturn(0);
 
         doAnswer(invocation -> {

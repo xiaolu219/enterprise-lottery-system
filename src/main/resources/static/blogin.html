@@ -21,10 +21,10 @@
         </div>
         <form id="loginForm">
             <div class="form-group">
-                <label for="phoneNumber">手机号</label>
+                <label for="phoneNumber">用户名 / 邮箱 / 手机号</label>
                 <input class="form-control" type="text" id="phoneNumber"
                        name="phoneNumber"
-                       required placeholder="请输入手机号">
+                       required placeholder="请输入用户名、邮箱或手机号">
             </div>
             <div class="form-group">
                 <label for="password">密码</label>
@@ -41,7 +41,8 @@
                 <label for="loginMobile">手机号</label>
                 <input class="form-control" type="text" id="loginMobile"
                        name="loginMobile"
-                       required placeholder="请输入手机号">
+                       required placeholder="请输入注册手机号">
+                <small class="form-text text-muted">验证码将发送至该手机号绑定的注册邮箱。</small>
             </div>
             <div class="form-group">
                 <label for="verificationCode">验证码</label>
@@ -158,17 +159,13 @@
                   $('#getVerificationCode').text('重新获取')
                   toastr.error('验证码获取失败');
               } else {
-                  toastr.success('验证码已发送，请查看 QQ 邮箱');
-
-                  // 获取当前输入的真实手机号，用于动态显示在弹窗里
-                  var currentPhone = $('#loginMobile').val();
+                  toastr.success('验证码已发送至注册邮箱，请注意查收');
 
                   // 弹窗提示
                   setTimeout(function(){
-                      alert('📧 验证码已发送至邮箱：2195188215@qq.com\n\n' +
-                            '请查找邮件标题为：\n' +
-                            '【抽奖系统验证码' + currentPhone + '】\n\n' +
-                            '提示：如果收件箱没有，请检查垃圾邮件箱');
+                      alert('📧 验证码已发送至该账号的注册邮箱。\n\n' +
+                            '验证码有效期为 60 秒，请及时查收。\n\n' +
+                            '如果收件箱没有，请检查垃圾邮件箱。');
                   }, 500);
               }
           },
