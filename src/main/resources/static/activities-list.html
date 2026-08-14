@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>活动列表</title>
-  <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/bootstrap/4.5.2/css/bootstrap.min.css">
+  <link rel="stylesheet" href="./vendor/bootstrap/bootstrap.min.css">
   <link rel="stylesheet" href="./css/base.css">
   <style>
     body {
@@ -95,6 +95,46 @@
       align-items: center;
       margin-bottom: 0;
     }
+
+    /* 状态样式 */
+    .state-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 300px;
+      color: #999;
+      font-size: 16px;
+      text-align: center;
+      padding: 40px 20px;
+    }
+    .state-box .state-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+    .state-box .state-text {
+      font-size: 16px;
+      color: #666;
+      margin-bottom: 8px;
+    }
+    .state-box .state-hint {
+      font-size: 14px;
+      color: #999;
+      margin-bottom: 20px;
+    }
+    .state-box .state-btn {
+      display: inline-block;
+      padding: 8px 20px;
+      background-color: #4C8DFB;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .state-box .state-btn:hover {
+      background-color: #007bff;
+    }
   </style>
 </head>
 <body style="background-color: white">
@@ -112,13 +152,45 @@
   </div>
 </div>
 
-<script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+<script src="./vendor/jquery/jquery.min.js"></script>
 <script src="./js/toastr.min.js"></script>
 <script>
     var currentPage = 1;
     var pageSize = 10;
     var totalPages;
     var userToken = localStorage.getItem("user_token");
+
+    // 显示加载中状态
+    function showLoading() {
+      $('#activities').html(
+        '<div class="state-box">' +
+          '<div class="state-icon">⏳</div>' +
+          '<div class="state-text">正在加载活动数据...</div>' +
+        '</div>'
+      );
+    }
+
+    // 显示空数据状态
+    function showEmpty() {
+      $('#activities').html(
+        '<div class="state-box">' +
+          '<div class="state-icon">📋</div>' +
+          '<div class="state-text">暂无活动</div>' +
+          '<div class="state-hint">可以通过左侧"新建抽奖活动"创建活动。</div>' +
+        '</div>'
+      );
+    }
+
+    // 显示错误状态
+    function showError() {
+      $('#activities').html(
+        '<div class="state-box">' +
+          '<div class="state-icon">⚠️</div>' +
+          '<div class="state-text">活动列表加载失败，请稍后重试。</div>' +
+          '<button class="state-btn" onclick="fetchActivities(currentPage)">重新加载</button>' +
+        '</div>'
+      );
+    }
 
     // 发送AJAX请求的函数
     function fetchActivities(page) {
@@ -128,6 +200,8 @@
       }
       // 更新当前页码
       currentPage = page;
+      // 显示加载中状态
+      showLoading();
       // 构建要发送的数据对象
       var dataToSend = {
         currentPage: currentPage,
@@ -145,47 +219,55 @@
           },
           success: function(result) {
             if (result.code != 200) {
-                alert("查询活动列表失败！" + result.msg);
+                // 非200状态码，显示错误
+                showError();
             } else {
-                var activities = result.data.records; // 假设返回的数据中活动列表字段为 'records'
-                var activitiesHtml = '';
-                var listContainer = document.getElementById('activities');
-                // 在添加新内容前，先清空listContainer
-                listContainer.innerHTML = '';
-                activities.forEach(function(activity) {
-                  var url = 'draw.html?activityName='+ encodeURIComponent(activity.activityName)
-                          +'&activityId=' + encodeURIComponent(activity.activityId)
-                          +'&valid=' + encodeURIComponent(activity.valid);
-                  var linkTextActive = `<a href="${url}" target="_blank">活动进行中，去抽奖</a>`;
-                  var linkTextInactive = `<a href="${url}" target="_blank">活动已完成，查看中奖名单</a>`;
-                  var validClass = activity.valid ? 'active' : 'inactive';
-                  var link = activity.valid ? linkTextActive : linkTextInactive;
-                  activitiesHtml += `
-                      <div class="activity-item">
-                        <div class="activity-info">
-                          <h4>${activity.activityName}</h4>
-                          <p>${activity.description}</p>
-                        </div>
-                        <div class="${validClass}">
-                          <p>${link}</p>
-                        </div>
-                      </div>
-                    `;
-                });
-                $('#activities').html(activitiesHtml);
+                var activities = result.data.records;
+                // 检查是否为空数据
+                if (!activities || activities.length === 0) {
+                    showEmpty();
+                } else {
+                    var activitiesHtml = '';
+                    var listContainer = document.getElementById('activities');
+                    // 在添加新内容前，先清空listContainer
+                    listContainer.innerHTML = '';
+                    activities.forEach(function(activity) {
+                      var url = 'draw.html?activityName='+ encodeURIComponent(activity.activityName)
+                              +'&activityId=' + encodeURIComponent(activity.activityId)
+                              +'&valid=' + encodeURIComponent(activity.valid);
+                      var linkTextActive = `<a href="${url}" target="_blank">活动进行中，去抽奖</a>`;
+                      var linkTextInactive = `<a href="${url}" target="_blank">活动已完成，查看中奖名单</a>`;
+                      var validClass = activity.valid ? 'active' : 'inactive';
+                      var link = activity.valid ? linkTextActive : linkTextInactive;
+                      activitiesHtml += `
+                          <div class="activity-item">
+                            <div class="activity-info">
+                              <h4>${activity.activityName}</h4>
+                              <p>${activity.description}</p>
+                            </div>
+                            <div class="${validClass}">
+                              <p>${link}</p>
+                            </div>
+                          </div>
+                        `;
+                    });
+                    $('#activities').html(activitiesHtml);
+                }
                 // 更新分页控件的总页数
                 totalPages = Math.ceil(result.data.total / pageSize);
                 // 更新输入框的值
                 $('#pageInput').val(currentPage);
-              } // else end
+              }
           },
         error:function(err){
-          console.log(err);
           if(err!=null && err.status==401){
             alert("用户未登录, 即将跳转到登录页!");
             // 跳转登录页
             window.location.href = "/blogin.html";
             window.parent.location.href = "/blogin.html";//让父页面一起跳转
+          } else {
+            // 其他错误，显示错误状态
+            showError();
           }
         }
       });
