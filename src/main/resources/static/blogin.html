@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <title>管理员登录页面</title>
-    <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="./css/bootstrap.min.css">
     <link rel="stylesheet" href="./css/base.css">
     <link rel="stylesheet" href="./css/login.css">
-    <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/toastr.js/latest/css/toastr.min.css">
+    <link rel="stylesheet" href="./css/toastr.min.css">
 </head>
 <body class="login-page">
 <div class="login-box row">
@@ -19,7 +19,7 @@
             <span class="active tab-span" data-form="loginForm">密码登录</span>
             <span class="tab-span" data-form="codeForm">验证码登录</span>
         </div>
-        <form id="loginForm">
+        <form id="loginForm" method="post">
             <div class="form-group">
                 <label for="phoneNumber">用户名 / 邮箱 / 手机号</label>
                 <input class="form-control" type="text" id="phoneNumber"
@@ -36,7 +36,7 @@
                     class="btn btn-primary btn-block login-btn">登录</button>
             <div class="error"></div>
         </form>
-        <form id="codeForm" style="display: none;">
+        <form id="codeForm" method="post" style="display: none;">
             <div class="form-group">
                 <label for="loginMobile">手机号</label>
                 <input class="form-control" type="text" id="loginMobile"
@@ -63,10 +63,9 @@
     </div>
 </div>
 
-<script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
-<script src="https://cdn.bootcdn.net/ajax/libs/jquery-validate/1.19.3/jquery.validate.min.js"></script>
-<script src="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/4.5.2/js/bootstrap.min.js"></script>
-<script src="https://cdn.bootcdn.net/ajax/libs/toastr.js/latest/js/toastr.min.js"></script>
+<script src="./js/jquery.min.js"></script>
+<script src="./js/jquery.validate.min.js"></script>
+<script src="./js/toastr.min.js"></script>
 
 <script>
   // 配置 toastr
