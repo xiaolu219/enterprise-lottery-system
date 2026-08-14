@@ -5,6 +5,7 @@ import com.example.lotterysystem.common.interceptor.LoginInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.Arrays;
@@ -32,6 +33,11 @@ public class AppConfig implements WebMvcConfigurer {
             "/verification-code/send",
             "/winning-records/show"
     );
+
+    @Override
+    public void addViewControllers(ViewControllerRegistry registry) {
+        registry.addViewController("/login").setViewName("redirect:/blogin.html");
+    }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {

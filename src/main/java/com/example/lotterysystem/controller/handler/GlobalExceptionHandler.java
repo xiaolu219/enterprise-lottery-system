@@ -6,10 +6,12 @@ import com.example.lotterysystem.common.exception.ServiceException;
 import com.example.lotterysystem.common.pojo.CommonResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 
 /**
@@ -55,6 +57,19 @@ public class GlobalExceptionHandler {
                 .body(CommonResult.error(
                         e.getStatusCode().value(),
                         e.getReason() != null ? e.getReason() : ""));
+    }
+
+    @ExceptionHandler(value = NoResourceFoundException.class)
+    public ResponseEntity<CommonResult<?>> noResourceFoundException(
+            NoResourceFoundException e) {
+
+        logger.warn("NoResourceFound: {}", e.getMessage());
+
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(CommonResult.error(
+                        HttpStatus.NOT_FOUND.value(),
+                        "资源不存在"));
     }
 
     @ExceptionHandler(value = Exception.class)
